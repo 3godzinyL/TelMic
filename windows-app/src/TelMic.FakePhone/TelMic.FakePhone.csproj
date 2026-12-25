@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>TelMic.FakePhone</RootNamespace>
+    <!-- Sztuczny telefon: program CLI do testowania aplikacji Windows bez prawdziwego telefonu. -->
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Concentus" Version="2.2.3" />
+    <ProjectReference Include="..\TelMic.Core\TelMic.Core.csproj" />
+  </ItemGroup>
+</Project>

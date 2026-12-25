@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TelMic.Core/TelMic.Core.csproj" />
+    <Project Path="src/TelMic.FakePhone/TelMic.FakePhone.csproj" />
+    <Project Path="src/TelMic.Windows/TelMic.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TelMic.Core.Tests/TelMic.Core.Tests.csproj" />
+  </Folder>
+</Solution>

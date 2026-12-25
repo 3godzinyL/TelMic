@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>TelMic.Core</RootNamespace>
+    <AssemblyName>TelMic.Core</AssemblyName>
+    <!-- Biblioteka platformowo-niezależna: protokół, kryptografia, bufor jittera.
+         Używają jej aplikacja Windows, sztuczny telefon i testy jednostkowe. -->
+  </PropertyGroup>
+</Project>

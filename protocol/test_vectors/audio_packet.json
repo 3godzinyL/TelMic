@@ -1,0 +1,13 @@
+{
+  "description": "Audio packet, AES-GCM 128, nonce = salt(8)||seq_low(4), AAD = first 33 bytes",
+  "session_id_hex": "a28f684f46868dd862fe8ab856881523",
+  "session_salt_hex": "4bfa55fab1635d9d",
+  "audio_key_hex": "38dd1c78081c575103cce81d0ca6a9d6",
+  "seq": 9,
+  "rtp_ts": 8640,
+  "flags": 0,
+  "hex": "54454c41a28f684f46868dd862fe8ab85688152309000000c021000000000000004bfa55fab1635d9d090000005284721338fdcfdf7ae6440561e290b48281fc5e421cec45f8132e1733497cc47d9f7989a5e0b1e685",
+  "nonce_hex": "4bfa55fab1635d9d09000000",
+  "aad_hex": "54454c41a28f684f46868dd862fe8ab85688152309000000c02100000000000000",
+  "expected_decrypted_opus_hex": "789c010203000102030405060708090a0b0c0d0e0f10111213"
+}

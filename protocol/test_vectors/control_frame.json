@@ -1,0 +1,16 @@
+{
+  "description": "HELLO control frame, little-endian, header 38 bytes + JSON body",
+  "hex": "54454c4d0101a28f684f46868dd862fe8ab856881523070000000068e5cf8b010000410000007b226e616d65223a224d5c75303066336a205043222c22706169726564223a66616c73652c2270726f746f5f6d6178223a312c2270726f746f5f6d696e223a317d",
+  "session_id_hex": "a28f684f46868dd862fe8ab856881523",
+  "expected_decoded": {
+    "mtype": 1,
+    "seq": 7,
+    "timestamp_ms": 1700000000000,
+    "body": {
+      "name": "M\u00f3j PC",
+      "paired": false,
+      "proto_min": 1,
+      "proto_max": 1
+    }
+  }
+}

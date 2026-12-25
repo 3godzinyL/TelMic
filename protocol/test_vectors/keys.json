@@ -1,0 +1,8 @@
+{
+  "note": "TEST ONLY -- do not ship. Used to validate decoder implementations.",
+  "session_id_hex": "a28f684f46868dd862fe8ab856881523",
+  "session_salt_hex": "4bfa55fab1635d9d",
+  "shared_secret_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "audio_key_hex": "38dd1c78081c575103cce81d0ca6a9d6",
+  "auth_hmac_hex": "de8c5058c07ef834df89df270276dfcfd882ca4908c98288309bb8e1826a9f46"
+}

@@ -1,0 +1,17 @@
+TelMic — mikrofon z telefonu (projekt otwarty, bez kont, chmury i telemetrii)
+
+TelMic nie wysyła żadnych danych poza Twoją sieć lokalną. Cała komunikacja
+działania odbywa się między Twoim telefonem a komputerem.
+
+Wykorzystane składowe (zgodnie z ich licencjami):
+- libopus — licencja BSD (kodek Opus, po stronie telefonu).
+- NAudio, Concentus, QRCoder — licencje MIT (po stronie komputera).
+- VB-CABLE — produkt firmy VB-Audio Software (donationware). Jest to osobny
+  sterownik; jego instalator jest uruchamiany tylko za Twoją zgodą i tylko
+  gdy zdecydujesz się go dołączyć/pobrać z oficjalnej strony VB-Audio.
+  Zalecamy wsparcie VB-Audio dobrowolną darowizną:
+  https://vb-audio.com/Cable/
+
+ADB (platform-tools) jest pobierane z oficjalnej strony Google dopiero po
+akceptacji licencji Android SDK w kreatorze pierwszego uruchomienia —
+nie dołączamy go do instalatora bez sprawdzenia licencji.
