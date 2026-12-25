@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Nagrywanie -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Usługa pierwszoplanowa z mikrofonem (Android 17: wymagane do dźwięku w tle) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Powiadomienie usługi -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Sieć -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 17: uprawnienie sieci lokalnej (grupa „Urządzenia w pobliżu").
+         Połączenie kablem przez 127.0.0.1 działa bez niego. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Partial wake lock podczas nadawania -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Wi-Fi lock (opcja): utrzymuje Wi-Fi przy zgaszonym ekranie -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- Prośba o wyłączenie optymalizacji baterii (ekran baterii, dobrowolna) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:label="TelMic — mikrofon"
+        android:theme="@style/Theme.TelMic"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        tools:targetApi="37">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Usługa mikrofonu. Startowana WYŁĄCZNIE z widocznej aktywności
+             (Android 17 zabrania startu z tła / po restarcie). -->
+        <service
+            android:name=".service.MicService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+    </application>
+</manifest>

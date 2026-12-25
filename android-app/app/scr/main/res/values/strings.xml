@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TelMic — mikrofon</string>
+
+    <!-- Powiadomienie usługi -->
+    <string name="notif_channel_name">Mikrofon</string>
+    <string name="notif_channel_desc">Nadawanie dźwięku z mikrofonu do komputera</string>
+    <string name="notif_title">TelMic nadaje</string>
+    <string name="notif_text">Mikrofon jest aktywny — dźwięk płynie do komputera</string>
+    <string name="notif_muted">Wyciszony</string>
+    <string name="notif_action_mute">Wycisz</string>
+    <string name="notif_action_unmute">Odcisz</string>
+    <string name="notif_action_stop">Stop</string>
+
+    <!-- Uprawnienia -->
+    <string name="perm_rationale_mic">Aplikacja potrzebuje dostępu do mikrofonu, aby przesyłać Twój głos do komputera.</string>
+    <string name="perm_rationale_notif">Pokażemy powiadomienie, że mikrofon nadaje, abyś zawsze wiedział, kiedy nagrywa.</string>
+    <string name="perm_rationale_localnet">Aby znaleźć komputer w sieci Wi-Fi, aplikacja potrzebuje zgody na sieć lokalną. Połączenie kablem USB działa bez tej zgody.</string>
+
+    <!-- Komunikaty błędów -->
+    <string name="err_localnet_denied">Brak zgody na sieć lokalną. Bez niej nie połączymy się po Wi-Fi. Połączenie kablem USB nadal działa. Otwórz ustawienia, aby zezwolić.</string>
+    <string name="err_no_mic">Ten telefon nie ma mikrofonu.</string>
+    <string name="err_mic_busy">Mikrofon jest zajęty (np. rozmowa telefoniczna). Spróbuj ponownie za chwilę.</string>
+    <string name="err_mic_denied">Brak zgody na mikrofon. Bez niej aplikacja nie może działać.</string>
+
+    <!-- Stany połączenia (etykiety) -->
+    <string name="state_idle">Niepołączony</string>
+    <string name="state_searching">Szukam komputera…</string>
+    <string name="state_pairing">Parowanie…</string>
+    <string name="state_connected">Połączony</string>
+    <string name="state_transmitting">Nadaję</string>
+    <string name="state_muted">Wyciszony</string>
+    <string name="state_error">Błąd połączenia</string>
+
+    <!-- Tryby połączenia -->
+    <string name="mode_auto">Auto (kabel, potem Wi-Fi)</string>
+    <string name="mode_usb">Tylko kabel USB</string>
+    <string name="mode_wifi">Tylko Wi-Fi</string>
+
+    <!-- Profile mikrofonu -->
+    <string name="profile_talk">Rozmowa (redukcja echa i szumu)</string>
+    <string name="profile_clean">Czysty (bez przetwarzania)</string>
+
+    <!-- Jakość -->
+    <string name="quality_32">Jakość standardowa (32 kb/s)</string>
+    <string name="quality_64">Jakość wyższa (64 kb/s)</string>
+
+    <!-- Przyciski -->
+    <string name="btn_connect">Połącz</string>
+    <string name="btn_disconnect">Rozłącz</string>
+    <string name="btn_mute">Wycisz</string>
+    <string name="btn_unmute">Odcisz</string>
+    <string name="btn_pair">Sparuj</string>
+    <string name="btn_settings">Ustawienia</string>
+    <string name="btn_open_settings">Otwórz ustawienia</string>
+    <string name="btn_cancel">Anuluj</string>
+    <string name="btn_close">Zamknij</string>
+    <string name="btn_retry">Spróbuj ponownie</string>
+    <string name="btn_enter_ip">Wpisz adres ręcznie</string>
+    <string name="btn_scan_qr">Zeskanuj kod QR</string>
+    <string name="btn_save">Zapisz</string>
+    <string name="btn_skip">Pomiń</string>
+    <string name="btn_enable">Włącz</string>
+
+    <!-- Ekrany -->
+    <string name="title_status">Status</string>
+    <string name="title_settings">Ustawienia</string>
+    <string name="title_pairing">Parowanie</string>
+    <string name="title_help">Pomoc</string>
+    <string name="title_battery">Oszczędzanie baterii</string>
+    <string name="title_qr">Kod QR</string>
+
+    <string name="pairing_intro">Na komputerze uruchom aplikację TelMic i kliknij „Sparuj”. Ten sam 6-cyfrowy kod musi pojawić się na obu ekranach.</string>
+    <string name="pairing_code_label">Kod parowania</string>
+    <string name="pairing_wait">Czekam na komputer…</string>
+    <string name="pairing_done">Sparowano! Od teraz łączenie będzie automatyczne.</string>
+    <string name="pairing_failed">Nie udało się sparować. Sprawdź, czy komputer jest włączony i aplikacja TelMic działa.</string>
+
+    <string name="help_usb_steps">1. Włącz na telefonie „Opcje programisty” (7× dotknij numeru kompilacji w Informacjach o telefonie).\n2. Włącz „Debugowanie USB”.\n3. Podłącz kabel USB do komputera.\n4. Na telefonie zaznacz „Zawsze zezwalaj na ten komputer” i dotknij „Zezwól”.\n5. Aplikacja na komputerze sama ustawi przekierowanie. Gotowe.</string>
+    <string name="help_wifi_steps">1. Telefon i komputer muszą być w tej samej sieci Wi-Fi (nie sieć gościnna).\n2. Zezwól aplikacji na dostęp do sieci lokalnej.\n3. Aplikacja sama znajdzie komputer. Jeśli nie — wpisz adres ręcznie lub zeskanuj kod QR z komputera.</string>
+    <string name="help_battery_steps">Niektóre telefony (Xiaomi, Huawei, Oppo, Samsung) zamykają aplikacje działające w tle. Aby TelMic działał przy zgaszonym ekranie:\n1. Otwórz Ustawienia → Aplikacje → TelMic.\n2. Bateria → ustaw „Bez ograniczeń”.\n3. Włącz „Zezwalaj na działanie w tle”.\n4. Dodaj TelMic do listy aplikacji chronionych / autostartu, jeśli telefon to oferuje.</string>
+
+    <string name="settings_always_transmit">Zawsze nadawaj (nawet gdy żaden program nie używa mikrofonu)</string>
+    <string name="settings_always_transmit_desc">Większe zużycie baterii. Domyślnie aplikacja nadaje tylko, gdy komputer tego potrzebuje.</string>
+    <string name="settings_wifi_lock">Utrzymuj Wi-Fi przy zgaszonym ekranie</string>
+    <string name="settings_wifi_lock_desc">Pomaga utrzymać połączenie, ale zużywa więcej baterii.</string>
+    <string name="settings_pc_name">Nazwa tego telefonu</string>
+    <string name="settings_forget">Zapomnij sparowany komputer</string>
+    <string name="settings_forget_confirm">Czy na pewno chcesz zapomnieć sparowany komputer? Następnym razem trzeba będzie sparować od nowa.</string>
+
+    <string name="qr_hint">Zeskanuj kod QR pokazany na komputerze. Zawiera on adres i klucz parowania.</string>
+    <string name="ip_hint">Adres IP komputera (np. 192.168.1.20)</string>
+    <string name="ip_invalid">To nie wygląda na poprawny adres IP.</string>
+
+    <string name="diag_network_guest">Wygląda na to, że jesteś w sieci gościnnej lub z izolacją klientów — urządzenia nie widzą się nawzajem. Połącz się z główną siecią Wi-Fi.</string>
+    <string name="diag_network_public">Sieć jest oznaczona jako publiczna — Windows może blokować połączenia. Zmień sieć na prywatną w ustawieniach Windows.</string>
+    <string name="diag_network_vpn">Wykryto aktywny VPN — może blokować sieć lokalną. Spróbuj wyłączyć VPN na czas połączenia.</string>
+    <string name="diag_network_firewall">Zapora może blokować połączenie. Sprawdź regułę zapory dla aplikacji TelMic (sieci prywatne).</string>
+
+    <string name="level_label">Poziom</string>
+    <string name="latency_label">Opóźnienie</string>
+    <string name="transport_label">Połączenie</string>
+    <string name="transport_usb">Kabel USB</string>
+    <string name="transport_wifi">Wi-Fi</string>
+    <string name="transport_none">Brak</string>
+
+    <string name="mic_in_use_by_system">System wyciszył nagrywanie (np. rozmowa telefoniczna). Dźwięk wróci automatycznie.</string>
+
+    <string name="err_cert_mismatch">Komputer przedstawił inny certyfikat niż zapamiętany. Jeśli zmieniłeś komputer, zapomnij parowanie w ustawieniach i sparuj od nowa.</string>
+    <string name="err_qr_unavailable">Skaner kodów QR jest niedostępny na tym telefonie. Wpisz adres ręcznie.</string>
+    <string name="err_qr_invalid">Ten kod QR nie wygląda na kod TelMic. Pokazuje go aplikacja na komputerze.</string>
+    <string name="qr_ok">Adres z kodu QR zapisany. Łączę…</string>
+    <string name="diag_connect_failed">Nie udało się połączyć. Sprawdź: czy komputer jest włączony i działa aplikacja TelMic, czy telefon i komputer są w tej samej sieci Wi-Fi (nie gościnnej), czy kabel USB jest podłączony.</string>
+    <string name="paired_device">Sparowany komputer</string>
+    <string name="not_paired_yet">Brak sparowanego komputera — sparuj przy pierwszym połączeniu.</string>
+    <string name="battery_exempt_status">Sprawdzam…</string>
+    <string name="btn_request_exempt">Poproś o wyłączenie optymalizacji</string>
+    <string name="btn_open_battery_settings">Otwórz ustawienia baterii</string>
+    <string name="paired_pc_deleted">Zapomniano sparowany komputer.</string>
+    <string name="ip_saved">Adres zapisany.</string>
+    <string name="mic_permission_needed">Aplikacja potrzebuje zgody na mikrofon, aby działać.</string>
+    <string name="localnet_needed_wifi">Połączenie po Wi-Fi wymaga zgody na sieć lokalną. Połączenie kablem USB działa bez tej zgody.</string>
+    <string name="btn_confirm_remove">Tak, zapomnij</string>
+    <string name="settings_battery_hint_long">Jeśli telefon zamyka TelMic w tle, wyłącz optymalizację baterii dla tej aplikacji.</string>
+    <!-- Ostatnie urządzenia / szybkie połączenie -->
+    <string name="recent_pcs_title">Ostatnie komputery</string>
+    <string name="recent_pcs_empty">Po pierwszym udanym połączeniu zapisze się tu komputer — potem połączysz się jednym dotknięciem.</string>
+    <string name="recent_clear">Wyczyść</string>
+    <string name="recent_delete">Usuń</string>
+    <string name="quick_connect">Szybko połącz ›</string>
+    <string name="recent_usb_name">Kabel USB (ten komputer)</string>
+    <string name="recent_time_just">przed chwilą</string>
+    <string name="recent_time_min">%1$d min temu</string>
+    <string name="recent_time_hrs">%1$d godz. temu</string>
+    <string name="recent_time_days">%1$d dni temu</string>
+    <string name="computer_label">Komputer</string>
+
+    <!-- Ekran / oszczędzanie baterii -->
+    <string name="settings_screen_off">Ekran może się wygasić podczas nadawania</string>
+    <string name="settings_screen_off_desc">Tryb oszczędzania baterii: gasi ekran, a dźwięk płynie dalej. Wyłącz tylko, gdy chcesz mieć stale włączony ekran.</string>
+    <string name="battery_screen_off_note">Przy zgaszonym ekranie TelMic dalej nadaje (usługa w tle). Wyciszenie jest zawsze pod ręką: przycisk na ekranie głównym albo akcja „Wycisz” w powiadomieniu — także na ekranie blokady.</string>
+
+    <!-- Szybkie wyciszenie -->
+    <string name="mute_quick_hint">Szybkie wyciszenie: duży przycisk poniżej, akcja w powiadomieniu (też na ekranie blokady). Na komputerze: Ctrl+Alt+M.</string>
+</resources>
