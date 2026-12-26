@@ -42,21 +42,45 @@ public sealed class MdnsResponder : IDisposable
         Stop();
         try
         {
-            _socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-            _socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            _socket.ExclusiveAddressUse = false;
-            _socket.Bind(new IPEndPoint(IPAddress.Any, MdnsPort));
-            _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership,
-                new MulticastOption(Multicast, IPAddress.Any));
+            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            socket.ExclusiveAddressUse = false;
+            socket.Bind(new IPEndPoint(IPAddress.Any, MdnsPort));
+            // Dołączamy do grupy multicast osobno na każdej użytecznej karcie sieciowej.
+            // Samo IPAddress.Any potrafi dołączyć tylko do jednej karty (np. wirtualnej),
+            // przez co telefon na Wi-Fi nigdy nie widzi zapytań — to częsta przyczyna „Szukam komputera…”.
+            var joined = false;
+            try
+            {
+                foreach (var ip in _addresses().Where(IsUsable))
+                {
+                    try { socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(Multicast, ip)); joined = true; }
+                    catch (Exception ex) { TelMicLog.Warn($"mDNS: nie udało się dołączyć do grupy na {ip} ({ex.Message})."); }
+                }
+            }
+            catch (Exception ex) { TelMicLog.Warn($"mDNS: błąd listowania kart ({ex.Message})."); }
+            if (!joined)
+            {
+                try { socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(Multicast, IPAddress.Any)); }
+                catch (Exception ex) { TelMicLog.Warn($"mDNS: nie udało się dołączyć do grupy multicast ({ex.Message})."); }
+            }
+            _socket = socket;
             _cts = new CancellationTokenSource();
-            _loop = Task.Run(() => ReceiveLoopAsync(_cts.Token));
+            var ct = _cts.Token;
+            _loop = Task.Run(() => ReceiveLoopAsync(socket, ct));
             TelMicLog.Info($"mDNS: ogłaszam {ServiceType} (instancja: {InstanceName}).");
             _ = Task.Run(async () =>
             {
-                for (var i = 0; i < 3; i++)
+                // Ogłoszenie na start (3×) i potem co 30 s — NSD na telefonie czasem przegapia pierwsze pakiety.
+                for (var n = 0; n < 3; n++)
                 {
-                    await SendAnnouncementAsync();
-                    await Task.Delay(400);
+                    await SendAnnouncementAsync(socket);
+                    try { await Task.Delay(400, ct); } catch (OperationCanceledException) { return; }
+                }
+                while (!ct.IsCancellationRequested)
+                {
+                    try { await Task.Delay(TimeSpan.FromSeconds(30), ct); } catch (OperationCanceledException) { return; }
+                    await SendAnnouncementAsync(socket);
                 }
             });
         }
@@ -78,21 +102,29 @@ public sealed class MdnsResponder : IDisposable
 
     public void Dispose() => Stop();
 
-    private async Task ReceiveLoopAsync(CancellationToken ct)
+    private async Task ReceiveLoopAsync(Socket socket, CancellationToken ct)
     {
         var buffer = new byte[2048];
-        while (!ct.IsCancellationRequested && _socket is not null)
+        while (!ct.IsCancellationRequested)
         {
             try
             {
-                var result = await _socket.ReceiveFromAsync(new ArraySegment<byte>(buffer), SocketFlags.None, new IPEndPoint(IPAddress.Any, 0), ct);
+                var result = await socket.ReceiveFromAsync(new ArraySegment<byte>(buffer), SocketFlags.None, new IPEndPoint(IPAddress.Any, 0), ct);
                 if (result.ReceivedBytes < 12) continue;
                 var response = BuildResponse(buffer.AsSpan(0, result.ReceivedBytes));
                 if (response is null) continue;
-                var dest = result.RemoteEndPoint;
-                // Odpowiedź multicast, gdy nadawca nie poprosił o unikast (port != 5353 z wyłączonym bitem QU).
-                await _socket.SendToAsync(response, SocketFlags.None, new IPEndPoint(Multicast, MdnsPort), ct);
-                _ = dest;
+                var remote = (IPEndPoint)result.RemoteEndPoint!;
+                if (remote.Port != MdnsPort)
+                {
+                    // Zapytanie z portu tymczasowego (typowe dla NSD na Androidzie, bit QU):
+                    // odpowiadamy unikastem wprost do pytającego — odpowiedź tylko multicast
+                    // bywa przez NSD ignorowana.
+                    await socket.SendToAsync(response, SocketFlags.None, remote, ct);
+                }
+                else
+                {
+                    await socket.SendToAsync(response, SocketFlags.None, new IPEndPoint(Multicast, MdnsPort), ct);
+                }
             }
             catch (OperationCanceledException) { break; }
             catch (ObjectDisposedException) { break; }
@@ -101,13 +133,12 @@ public sealed class MdnsResponder : IDisposable
         }
     }
 
-    private async Task SendAnnouncementAsync()
+    private async Task SendAnnouncementAsync(Socket socket)
     {
         try
         {
             var packet = BuildAnnouncement();
-            if (_socket is null) return;
-            await _socket.SendToAsync(packet, SocketFlags.None, new IPEndPoint(Multicast, MdnsPort));
+            await socket.SendToAsync(packet, SocketFlags.None, new IPEndPoint(Multicast, MdnsPort));
         }
         catch { }
     }

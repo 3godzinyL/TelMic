@@ -48,6 +48,7 @@ public sealed class TelMicServer : IDisposable
     private DateTime? _idleSince;
     private byte[]? _sessionSalt;
     private byte[]? _sessionId;
+    private readonly object _transmitGate = new();
 
     public string Fingerprint => CertificateGen.Fingerprint(_cert);
     public AudioEngine Engine => _engine;
@@ -145,6 +146,11 @@ public sealed class TelMicServer : IDisposable
 
     private void EvaluateTransmitLogic()
     {
+        lock (_transmitGate) EvaluateTransmitLogicLocked();
+    }
+
+    private void EvaluateTransmitLogicLocked()
+    {
         var conn = _active;
         if (conn is null || !conn.Authenticated) return;
         var want = _settings.AlwaysTransmit || _micInUse;
@@ -211,9 +217,18 @@ public sealed class TelMicServer : IDisposable
 
             if (_active is not null)
             {
-                // Druga sesja naraz nie jest obsługiwana.
-                try { client.Close(); } catch { }
-                continue;
+                if (_active.Authenticated)
+                {
+                    // Druga uwierzytelniona sesja naraz nie jest obsługiwana.
+                    try { client.Close(); } catch { }
+                    continue;
+                }
+                // Wisząca sesja przed uwierzytelnieniem (np. telefon padł/aplikacja ubita
+                // w trakcie parowania) nie może blokować ponownego łączenia w nieskończoność —
+                // nowe połączenie przejmuje slot.
+                TelMicLog.Warn("Zastępuję nieukończone połączenie innym (przejęcie sesji).");
+                try { _active.Close(); } catch { }
+                _active = null;
             }
             var conn = new PhoneConnection(client, this);
             _ = Task.Run(() => conn.RunAsync(ct), ct);
@@ -229,7 +244,12 @@ public sealed class TelMicServer : IDisposable
             try { result = await _udp!.ReceiveAsync(ct); }
             catch (OperationCanceledException) { break; }
             catch (ObjectDisposedException) { break; }
-            catch (SocketException) { continue; }
+            catch (SocketException)
+            {
+                // Chwilowy błąd gniazda nie może zamieniać pętli w gorące kręcenie CPU.
+                try { await Task.Delay(50, ct); } catch (OperationCanceledException) { break; }
+                continue;
+            }
             if (result.Buffer.Length >= Protocol.AudioHeaderLen)
                 _engine.Ingest(result.Buffer);
             _ = buffer;
@@ -346,9 +366,9 @@ public sealed class TelMicServer : IDisposable
         {
             if (_ssl is null || Closed) return;
             var json = JsonSerializer.Serialize(bodyObj);
-            var bytes = ControlFrameCodec.Encode(SessionId ?? new byte[16], _seq++, Environment.TickCount64, type, json);
             lock (_sendGate)
             {
+                var bytes = ControlFrameCodec.Encode(SessionId ?? new byte[16], _seq++, Environment.TickCount64, type, json);
                 try
                 {
                     _ssl.Write(bytes);
@@ -414,18 +434,26 @@ public sealed class TelMicServer : IDisposable
             {
                 _ssl = new SslStream(_tcp.GetStream(), leaveInnerStreamOpen: false);
                 // Nie wymuszamy TLS 1.3: Windows 10 (Schannel) obsługuje tylko do 1.2 — negocjujemy najlepiej, co umie klient.
+                // Limit 30 s na handshake: gołe sondy/skanery portów nie trzymają wątku w nieskończoność.
+                using var hsCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                hsCts.CancelAfter(TimeSpan.FromSeconds(30));
                 await _ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
                 {
                     ServerCertificate = server._cert,
                     ClientCertificateRequired = false,
-                }, ct);
+                }, hsCts.Token);
 
                 // --- HELLO ---
                 var (kind, hello) = await ReadNextAsync();
                 if (kind != ReadKind.Control || hello is null) return;
                 if (hello.MessageType != Protocol.MtHello) return;
                 SessionId = hello.SessionId;
-                server._active = this; // zajęte od HELLO (UI pokazuje telefon już przy parowaniu)
+                // Zajęte od HELLO (UI pokazuje telefon już przy parowaniu). Jeśli w międzyczasie
+                // trwa inna uwierzytelniona sesja — odrzucamy; nieukończoną zastępujemy.
+                var prev = server._active;
+                if (prev is not null && !ReferenceEquals(prev, this) && prev.Authenticated) return;
+                if (prev is not null && !ReferenceEquals(prev, this)) { try { prev.Close(); } catch { } }
+                server._active = this;
                 using (var doc = hello.ParseBody())
                 {
                     PhoneName = JsonString(doc.RootElement, "name") ?? "Telefon";
@@ -460,6 +488,7 @@ public sealed class TelMicServer : IDisposable
                         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
                         TelMicLog.Info($"Parowanie: telefon „{PhoneName}” czeka na kod {code}.");
                         server.PairingCodeShown?.Invoke(code);
+                        SendControl(Protocol.MtPairCode, new { code });
                         byte[]? shared = null;
                         var deadline = DateTime.UtcNow.AddMinutes(3);
                         while (DateTime.UtcNow < deadline && !Closed && !ct.IsCancellationRequested)

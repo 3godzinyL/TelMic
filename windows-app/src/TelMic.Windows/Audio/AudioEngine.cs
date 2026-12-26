@@ -42,6 +42,7 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
 
     private long _packets;
     private long _lastLevelTicks;
+    private long _lastDecodeWarnTicks;
     private float _levelSmooth;
 
     public long PacketsReceived => Interlocked.Read(ref _packets);
@@ -66,9 +67,9 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
     {
         lock (_gate)
         {
-            var fresh = new JitterBuffer(Protocol.SampleRate, 20, ms, 200);
-            // zachowujemy liczniki nieistotne — bufor i tak resetujemy przy nowej sesji
-            _ = fresh;
+            // Uwaga: bufor musi zostać PODMIENIONY (poprzednio tworzony egzemplarz był wyrzucany,
+            // więc opóźnienie dla kabla USB nigdy nie działało).
+            _jitter = new JitterBuffer(Protocol.SampleRate, 20, ms, 200);
         }
     }
 
@@ -184,6 +185,8 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
     /// <summary>Odświeża urządzenie (zniknięcie/zmiana sterownika). Wołane okresowo z UI.</summary>
     public void RefreshDevice()
     {
+      try
+      {
         var currentId = _player?.DeviceId;
         using var enumerator = new MMDeviceEnumerator();
         string? cableId = null;
@@ -216,8 +219,7 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
         if (currentId is not null && cableId is not null && !string.Equals(currentId, cableId, StringComparison.Ordinal))
         {
             TelMicLog.Info("Silnik audio: zmieniło się urządzenie CABLE Input — restartuję odtwarzanie.");
-            _device?.Dispose();
-            Stop();
+            Stop(); // Stop().dispose'uje też _device — nie dispose'ujemy drugi raz tutaj
             cable.Dispose();
             Start();
         }
@@ -225,6 +227,12 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
         {
             cable.Dispose();
         }
+      }
+      catch (Exception ex)
+      {
+        // Timer odświeżania (UI) nie może wywracać aplikacji przy chwilowej awarii COM/WASAPI.
+        TelMicLog.Warn($"Silnik audio: odświeżanie urządzenia nie powiodło się ({ex.Message}).");
+      }
     }
 
     public void Stop()
@@ -266,6 +274,7 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
 
             double sumSq = 0;
             var consumed = 0;
+            var levelCount = 0;
 
             for (var i = 0; i < outFrames; i++)
             {
@@ -278,7 +287,8 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
                     var frac = _fracPos - idx;
                     var v = s0 + (s1 - s0) * frac;
                     sample = (float)(v / 32768.0);
-                    sumSq += (double)v * v;
+                    sumSq += (double)sample * sample;
+                    levelCount++;
                     consumed = idx;
                     _fracPos -= idx;
                 }
@@ -288,12 +298,13 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
                     var s1 = QueueAt(1);
                     var v = s0 + (s1 - s0) * _fracPos;
                     sample = (float)(v / 32768.0);
-                    sumSq += (double)v * v;
+                    sumSq += (double)sample * sample;
+                    levelCount++;
                     consumed = 0;
                 }
                 _fracPos += step;
 
-                float outSample = Muted ? 0f : Math.Clamp(sample * (float)Gain, -1f, 1f);
+                float outSample = Muted ? 0f : SoftLimit(sample * (float)Gain);
                 WriteSample(buffer, i * blockAlign, fmt.Channels, isFloat, bits, outSample);
             }
 
@@ -307,12 +318,12 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
                 }
             }
 
-            // poziom (RMS) z szybkim wygładzaniem, raportowanie co ok. 100 ms
+            // poziom (RMS) z wygenerowanych próbek, raportowanie co ok. 100 ms
             var nowTicks = _clock.ElapsedTicks;
-            if (consumed > 0)
+            if (levelCount > 0)
             {
-                var rms = Math.Sqrt(sumSq / Math.Max(1, consumed) * (outFrames / (double)Math.Max(1, outFrames))) / 32768.0;
-                _levelSmooth = (float)(_levelSmooth * 0.7 + rms * 0.3);
+                var rms = Math.Sqrt(sumSq / levelCount);
+                _levelSmooth = (float)(_levelSmooth * 0.6 + rms * 0.4);
             }
             if (nowTicks - _lastLevelTicks > Stopwatch.Frequency / 10)
             {
@@ -324,21 +335,48 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
         }
     }
 
+    /// <summary>Miękki limiter wyjściowy: kolano tanh powyżej 0.8 — wzmocnienie nie ścina głośnych
+    /// sylab w ostre przestery (poprzednio twardy clamp przy gain &gt; 100%).</summary>
+    private static float SoftLimit(float x)
+    {
+        const float t = 0.8f;
+        var ax = Math.Abs(x);
+        if (ax <= t) return x;
+        var y = t + (1f - t) * (float)Math.Tanh((ax - t) / (1f - t));
+        y = Math.Min(y, 0.98f);
+        return x < 0f ? -y : y;
+    }
+
     private static void WriteSample(Span<byte> dest, int offset, int channels, bool isFloat, int bits, float v)
     {
+        // VB-CABLE bywa float albo PCM 16/24/32-bit zależnie od ustawień Windows —
+        // zapisujemy dokładnie tyle bajtów, ile ma format urządzenia (inaczej dźwięk jest zniekształcony/uszkodzony).
+        var bytes = isFloat ? 4 : Math.Max(1, bits / 8);
         for (var ch = 0; ch < channels; ch++)
         {
-            var o = offset + ch * (isFloat ? 4 : 2);
+            var o = offset + ch * bytes;
+            if (o + bytes > dest.Length) return;
             if (isFloat)
             {
                 System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(dest.Slice(o, 4), v);
+            }
+            else if (bytes >= 4)
+            {
+                var s32 = (int)Math.Clamp(v * int.MaxValue, int.MinValue, int.MaxValue);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(dest.Slice(o, 4), s32);
+            }
+            else if (bytes == 3)
+            {
+                var s24 = (int)Math.Clamp(v * 8388607f, -8388608f, 8388607f);
+                dest[o] = (byte)s24;
+                dest[o + 1] = (byte)(s24 >> 8);
+                dest[o + 2] = (byte)(s24 >> 16);
             }
             else
             {
                 var s = (short)Math.Clamp(v * short.MaxValue, short.MinValue, short.MaxValue);
                 System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(dest.Slice(o, 2), s);
             }
-            _ = bits;
         }
     }
 
@@ -401,7 +439,12 @@ public sealed class AudioEngine : IWaveProvider, IDisposable
         }
         catch (Exception ex)
         {
-            TelMicLog.Warn($"Dekoder Opus: błąd ramki ({ex.Message}) — cisza.");
+            var now = _clock.ElapsedTicks;
+            if (now - _lastDecodeWarnTicks > Stopwatch.Frequency) // max 1 wpis/s — ramki lecą 50/s
+            {
+                _lastDecodeWarnTicks = now;
+                TelMicLog.Warn($"Dekoder Opus: błąd ramki ({ex.Message}) — cisza.");
+            }
             Array.Clear(pcm);
         }
     }

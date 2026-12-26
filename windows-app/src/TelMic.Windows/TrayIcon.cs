@@ -19,9 +19,16 @@ public sealed class TrayIcon : IDisposable
 
     public TrayIcon()
     {
+        System.Drawing.Icon? appIcon = null;
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exePath)) appIcon = System.Drawing.Icon.ExtractAssociatedIcon(exePath);
+        }
+        catch (Exception) { }
         _icon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = appIcon ?? SystemIcons.Application,
             Text = "TelMic — mikrofon z telefonu",
             Visible = true,
         };

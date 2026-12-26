@@ -46,8 +46,10 @@ Name: "{autodesktop}\TelMic"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopi
 
 [Run]
 ; Reguły zapory — tylko sieci prywatne (instalator działa jako administrator).
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""TelMic — mikrofon sterowanie (TCP)"" dir=in action=allow protocol=TCP localport=52341 profile=private enable=yes"; Flags: runhidden waituntilterminated; Components: app; StatusMsg: "Dodaję regułę zapory (TCP)…"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""TelMic — mikrofon dźwięk (UDP)"" dir=in action=allow protocol=UDP localport=52342 profile=private enable=yes"; Flags: runhidden waituntilterminated; Components: app; StatusMsg: "Dodaję regułę zapory (UDP)…"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""TelMic — mikrofon sterowanie (TCP)"" dir=in action=allow protocol=TCP localport=52341 profile=private,domainauthenticated enable=yes"; Flags: runhidden waituntilterminated; Components: app; StatusMsg: "Dodaję regułę zapory (TCP)…"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""TelMic — mikrofon dźwięk (UDP)"" dir=in action=allow protocol=UDP localport=52342 profile=private,domainauthenticated enable=yes"; Flags: runhidden waituntilterminated; Components: app; StatusMsg: "Dodaję regułę zapory (UDP)…"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""TelMic — pobieranie APK (TCP)"" dir=in action=allow protocol=TCP localport=52343 profile=private,domainauthenticated enable=yes"; Flags: runhidden waituntilterminated; Components: app; StatusMsg: "Dodaję regułę zapory (APK)…"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""TelMic — mDNS (UDP)"" dir=in action=allow protocol=UDP localport=5353 profile=private,domainauthenticated enable=yes"; Flags: runhidden waituntilterminated; Components: app; StatusMsg: "Dodaję regułę zapory (mDNS)…"
 ; Sterownik VB-CABLE: uruchamiamy jego własny, podpisany instalator (widocznie) — tylko gdy plik dołączono.
 Filename: "{tmp}\VBCABLE_Setup_x64.exe"; Parameters: "-i -s"; Flags: waituntilterminated; Components: vbcable; Check: VBCableAvailable; StatusMsg: "Instaluję sterownik VB-CABLE (VB-Audio)…"
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,TelMic — mikrofon z telefonu}"; Flags: nowait postinstall skipifsilent; Components: app
@@ -55,6 +57,8 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,TelMic — mi
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""TelMic — mikrofon sterowanie (TCP)"""; Flags: runhidden waituntilterminated; RunOnceId: "DelTcpRule"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""TelMic — mikrofon dźwięk (UDP)"""; Flags: runhidden waituntilterminated; RunOnceId: "DelUdpRule"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""TelMic — pobieranie APK (TCP)"""; Flags: runhidden waituntilterminated; RunOnceId: "DelApkRule"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""TelMic — mDNS (UDP)"""; Flags: runhidden waituntilterminated; RunOnceId: "DelMdnsRule"
 
 [Code]
 function VBCableAvailable: Boolean;

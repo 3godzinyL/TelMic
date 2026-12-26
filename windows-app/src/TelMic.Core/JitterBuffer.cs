@@ -44,6 +44,14 @@ public sealed class JitterBuffer
 
     public void Push(long rtpTs, byte[] data, byte flags, long arrivalLocal)
     {
+        // Spóźnione/ponownie uporządkowane pakiety sprzed głowy odtwarzania nigdy nie zostaną
+        // użyte — usuwamy je, żeby bufor nie rósł bez końca i nie mylił detekcji luk.
+        if (_nextRtp is not null)
+        {
+            foreach (var stale in _buf.Keys.Where(k => k < _nextRtp.Value).ToList())
+                _buf.Remove(stale);
+            if (rtpTs < _nextRtp.Value) return;
+        }
         _rtp0 ??= rtpTs;
         if (_buf.Count == 0 && _nextRtp is null) _arrival0 = arrivalLocal - (rtpTs - _rtp0.Value);
         if (_nextRtp is null && _buf.Count == 0)

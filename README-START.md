@@ -25,7 +25,7 @@ Pełna instrukcja krok po kroku: **`docs/README_PL.md`**. Lista testów (też na
 
 - **Ostatnie urządzenia** — na telefonie: lista „Ostatnie komputery” (jedno dotknięcie = szybkie połączenie). Na komputerze: panel „Ostatnie telefony” z adresem i czasem ostatniego połączenia (klik kopiuje adres IP).
 - **Ekran wyłączony OK (oszczędzanie baterii)** — na telefonie ekran może się normalnie wygasić podczas rozmowy, a dźwięk dalej płynie. Wyciszysz powiadomieniem (też na ekranie blokady).
-- **APK kodem QR z komputera** — w oknie TelMica kliknij „Zbuduj APK i pokaż kod do pobrania”: komputer kompiluje aplikację na telefon i pokazuje QR; telefon skanuje i pobiera APK prosto z komputera (sieć domowa, za darmo).
+- **APK kodem QR z komputera** — w oknie TelMica masz dwa przyciski: „Pokaż kod QR z gotowego APK” udostępnia plik `TelMic.apk` z folderu projektu od razu, bez kompilacji; „Zbuduj APK od nowa…” kompiluje aplikację z kodu (brakującą Javę 21 i Android SDK TelMic pobiera sam). Kod QR pobierania APK skanuj **aparatem telefonu** (otworzy link do pliku), a kod QR połączenia — skanerem w aplikacji TelMic na telefonie (Ustawienia → Zeskanuj kod QR).
 - **Szybkie wyciszenie** — duży przycisk na telefonie, akcja w powiadomieniu oraz **Ctrl+Alt+M** na komputerze.
 
 ## Budowanie od zera (opcjonalnie)

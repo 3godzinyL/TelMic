@@ -35,8 +35,16 @@ public sealed class CaptureSessionMonitor : IDisposable
 
     public void Dispose() => Stop();
 
-    /// <summary>Jednorazowy odczyt stanu (też do diagnostyki).</summary>
-    public bool PollOnce() => PollInternal();
+    /// <summary>Jednorazowy odczyt stanu (też do diagnostyki). Nigdy nie rzuca — błąd COM nie może wywracać startu aplikacji.</summary>
+    public bool PollOnce()
+    {
+        try { return PollInternal(); }
+        catch (Exception ex)
+        {
+            TelMicLog.Warn($"Monitor sesji CABLE Output: odczyt startowy nie powiódł się ({ex.Message}).");
+            return false;
+        }
+    }
 
     private void Poll()
     {

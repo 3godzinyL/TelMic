@@ -58,10 +58,14 @@ public partial class App : System.Windows.Application
         {
             while (showEvent.WaitOne())
             {
-                Dispatcher.Invoke(() =>
+                try
                 {
-                    if (MainWindow is MainWindow mw) mw.ShowFromTray();
-                });
+                    Dispatcher.Invoke(() =>
+                    {
+                        if (MainWindow is MainWindow mw) mw.ShowFromTray();
+                    });
+                }
+                catch (Exception) { /* dispatcher zamykany przy wyjściu — nie wywracamy procesu */ }
             }
         });
 
@@ -86,7 +90,7 @@ public partial class App : System.Windows.Application
         _server.Start();
 
         _adb = new AdbService(DiagTools.FindAdb(Settings.AdbPath));
-        _adb.Notice += msg => { TelMicLog.Warn(msg); window.ShowNotice(msg); };
+        _adb.Notice += msg => { TelMicLog.Warn(msg); window.ShowNotice(msg); /* ShowNotice sam pilnuje wątku UI */ };
         _adb.Start();
 
         _captureMonitor = new CaptureSessionMonitor();
@@ -134,7 +138,10 @@ public partial class App : System.Windows.Application
         };
         DispatcherUnhandledException += (_, args) =>
         {
+            // Logujemy i PRZEŻYWAMY błąd wątku UI (np. chwilowa awaria urządzenia audio
+            // w timerze) zamiast zamykać całą aplikację przy pierwszym wyjątku.
             WriteCrashLog("DispatcherUnhandledException", args.Exception);
+            args.Handled = true;
         };
     }
 

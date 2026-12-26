@@ -11,9 +11,11 @@ namespace TelMic.Windows;
 /// </summary>
 public sealed class AdbService : IDisposable
 {
-    private readonly CancellationTokenSource _cts = new();
+    private CancellationTokenSource _cts = new();
     private readonly Dictionary<string, string> _devices = new();
+    private readonly object _devicesGate = new();
     private Task? _loop;
+    private Process? _trackProc;
     private volatile bool _running;
 
     public string? AdbPath { get; set; }
@@ -24,6 +26,7 @@ public sealed class AdbService : IDisposable
     public void Start()
     {
         if (_running) return;
+        if (_cts.IsCancellationRequested) _cts = new CancellationTokenSource(); // po Stop() poprzedni token jest martwy
         if (string.IsNullOrWhiteSpace(AdbPath))
         {
             TelMicLog.Warn("ADB nie znaleziono — tryb kabla niedostępny. Pobierz platform-tools w kreatorze pierwszego uruchomienia.");
@@ -33,10 +36,19 @@ public sealed class AdbService : IDisposable
         _loop = Task.Run(() => TrackLoopAsync(_cts.Token));
     }
 
+    /// <summary>Zmienia ścieżkę adb (np. po pobraniu w kreatorze) i uruchamia śledzenie od nowa.</summary>
+    public void SetPathAndRestart(string? path)
+    {
+        AdbPath = path;
+        if (_running) { Stop(); _running = false; }
+        Start();
+    }
+
     public void Stop()
     {
         _running = false;
-        _cts.Cancel();
+        try { _cts.Cancel(); } catch { }
+        try { _trackProc?.Kill(); } catch { }
     }
 
     public void Dispose() => Stop();
@@ -63,6 +75,7 @@ public sealed class AdbService : IDisposable
                 };
                 using var proc = Process.Start(psi);
                 if (proc is null) throw new InvalidOperationException("nie udało się uruchomić adb");
+                _trackProc = proc;
                 TelMicLog.Info("ADB: śledzenie urządzeń (track-devices) aktywne.");
                 while (!ct.IsCancellationRequested && !proc.HasExited)
                 {
@@ -112,8 +125,12 @@ public sealed class AdbService : IDisposable
         var state = parts[1].Trim();
         if (serial.Length == 0) return;
 
-        var previous = _devices.TryGetValue(serial, out var p) ? p : null;
-        _devices[serial] = state;
+        string? previous;
+        lock (_devicesGate)
+        {
+            previous = _devices.TryGetValue(serial, out var p) ? p : null;
+            _devices[serial] = state;
+        }
         if (previous == state && state == "device") return; // reverse już ustawiony
 
         switch (state)

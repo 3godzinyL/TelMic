@@ -1,3 +1,5 @@
+using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -31,6 +33,19 @@ public partial class MainWindow : Window
         InitializeComponent();
         _server = server;
 
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exePath))
+            {
+                using var exeIcon = System.Drawing.Icon.ExtractAssociatedIcon(exePath);
+                using var bmp = exeIcon?.ToBitmap();
+                if (bmp is not null)
+                    Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                        bmp.GetHbitmap(), IntPtr.Zero, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+            }
+        }
+        catch (Exception) { }
         _tray = new TrayIcon();
         _tray.OpenRequested += () => Dispatcher.Invoke(ShowFromTray);
         _tray.ToggleMuteRequested += () => Dispatcher.Invoke(() => SetMutedUi(!_settings.Muted));
@@ -103,6 +118,10 @@ public partial class MainWindow : Window
                 LatencyText.Text = $"{_server.Engine.EstimatedLatencyMs} ms";
                 StatsText.Text = $"Pakietów audio: {_server.Engine.PacketsReceived} • ramki PLC: {_server.Engine.PlcFrames} • odzyskane z FEC: {_server.Engine.FecRecovered} • cisza DTX: {_server.Engine.DtxFrames}";
             }
+            else
+            {
+                StatsText.Text = "";
+            }
         };
         statsTimer.Start();
 
@@ -152,6 +171,12 @@ public partial class MainWindow : Window
 
     public void ShowNotice(string message)
     {
+        // ADB i inne wątki tła zgłaszają tu komunikaty — WPF wolno dotykać tylko z wątku UI.
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => ShowNotice(message));
+            return;
+        }
         NoticeText.Text = message;
         TelMicLog.Info(message);
     }
@@ -173,20 +198,21 @@ public partial class MainWindow : Window
 
     private void UpdateSessionUi(PhoneSessionSnapshot? snap)
     {
-        RefreshRecentPhones();
+        try { RefreshRecentPhones(); }
+        catch (Exception ex) { TelMicLog.Warn($"Lista ostatnich telefonów: {ex.Message}"); }
         if (snap is null)
         {
             PairingPanel.Visibility = Visibility.Collapsed;
             SetStatus("Niepołączony", Colors.Gray, "Czekam na telefon…");
             TransportText.Text = "—";
             LatencyText.Text = "—";
-            BatteryText.Text = "";
+            BatteryText.Text = "—";
             DisconnectButton.IsEnabled = false;
             return;
         }
         DisconnectButton.IsEnabled = true;
         TransportText.Text = snap.IsLoopback ? "Kabel USB" : "Wi-Fi";
-        BatteryText.Text = snap.BatteryPercent >= 0 ? $"Bateria telefonu: {snap.BatteryPercent}%" : "";
+        BatteryText.Text = snap.BatteryPercent >= 0 ? $"{snap.BatteryPercent}%" : "—";
         if (!snap.Authenticated)
         {
             SetStatus("Parowanie…", Colors.Goldenrod, $"Telefon „{snap.PhoneName}” ({snap.RemoteAddress})");
@@ -208,6 +234,7 @@ public partial class MainWindow : Window
     private void UpdateMuteButton()
     {
         MuteButton.Content = _settings.Muted ? "Odcisz (Ctrl+Alt+M)" : "Wycisz (Ctrl+Alt+M)";
+        try { MuteButton.Style = (Style)FindResource(_settings.Muted ? "DangerButton" : "PrimaryButton"); } catch (Exception) { }
         _tray?.Refresh(_settings.Muted, _settings.AlwaysTransmit);
     }
 
@@ -240,6 +267,11 @@ public partial class MainWindow : Window
     {
         RecentList.Children.Clear();
         var list = _settings.RecentPhones;
+        if (list is null)
+        {
+            RecentEmptyText.Visibility = Visibility.Visible;
+            return;
+        }
         RecentEmptyText.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         foreach (var r in list)
         {
@@ -268,8 +300,10 @@ public partial class MainWindow : Window
             dock.Children.Add(left);
             var card = new Border
             {
-                Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1E, 0x29, 0x3B)),
-                CornerRadius = new CornerRadius(10),
+                Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x0B, 0x15, 0x26)),
+                BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1E, 0x2F, 0x4A)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
                 Padding = new Thickness(12),
                 Margin = new Thickness(0, 0, 0, 8),
                 Child = dock,
@@ -446,19 +480,7 @@ public partial class MainWindow : Window
         try
         {
             var apk = await Task.Run(() => ApkBuilder.BuildApkAsync(root, progress, CancellationToken.None));
-            var ips = DiagTools.GetLocalIpv4();
-            if (ips.Count == 0)
-                throw new InvalidOperationException("Brak adresu IPv4 tego komputera w sieci lokalnej — podłącz Wi-Fi albo kabel Ethernet.");
-            _apkServer.Start(apk);
-            var url = _apkServer.UrlFor(ips[0]);
-            try { ApkQrImage.Source = QrImageMaker.CreateBitmapSource(url); }
-            catch (Exception ex) { TelMicLog.Warn($"Kod QR APK niedostępny: {ex.Message}"); }
-            ApkQrPanel.Visibility = Visibility.Visible;
-            StopApkServerButton.Visibility = Visibility.Visible;
-            ApkUrlText.Text = url;
-            BuildApkStatus.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x81, 0xC7, 0x84));
-            BuildApkStatus.Text = "APK zbudowany. Zeskanuj kod telefonem, aby pobrać aplikację. Jeśli pobieranie nie ruszy, pozwól TelMic w zaporze Windows na ruch prywatny (port 52343).";
-            ShowNotice("Zbudowano APK — kod QR do pobrania jest w panelu „Aplikacja na telefon”.");
+            ShareApkFile(apk, built: true);
         }
         catch (Exception ex)
         {
@@ -477,9 +499,76 @@ public partial class MainWindow : Window
     private void StopApkServer_Click(object sender, RoutedEventArgs e)
     {
         _apkServer.Stop();
-        StopApkServerButton.Visibility = Visibility.Collapsed;
-        ApkQrPanel.Visibility = Visibility.Collapsed;
+        SetApkSharingUi(false);
         BuildApkStatus.Text = "Udostępnianie zatrzymane — kod QR już nie działa.";
+    }
+
+    /// <summary>Pokaż kod QR gotowego TelMic.apk (bez kompilacji) albo — gdy go brak — powiedz, gdzie go szukać.</summary>
+    private void ShareApkButton_Click(object sender, RoutedEventArgs e)
+    {
+        var apk = FindExistingApk();
+        if (apk is null)
+        {
+            BuildApkStatus.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0xB7, 0x4D));
+            BuildApkStatus.Text = "Nie znaleziono gotowego pliku TelMic.apk (szukam w folderze projektu, obok programu i w %LocalAppData%\\TelMic). " +
+                "Kliknij „Zbuduj APK” poniżej — TelMic skompiluje go sam i pokaże kod QR.";
+            ShowNotice("Brak gotowego TelMic.apk — użyj przycisku budowania.");
+            return;
+        }
+        try { ShareApkFile(apk, built: false); }
+        catch (Exception ex)
+        {
+            BuildApkStatus.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0xB7, 0x4D));
+            BuildApkStatus.Text = "Nie udało się udostępnić APK: " + ex.Message;
+            TelMicLog.Warn($"Udostępnianie gotowego APK: {ex}");
+        }
+    }
+
+    /// <summary>Uruchamia serwer pobierania APK i pokazuje kod QR (wspólne dla „gotowe” i „świeżo zbudowane”).</summary>
+    private void ShareApkFile(string apk, bool built)
+    {
+        var ips = DiagTools.GetLocalIpv4();
+        if (ips.Count == 0)
+            throw new InvalidOperationException("Brak adresu IPv4 tego komputera w sieci lokalnej — podłącz Wi-Fi albo kabel Ethernet.");
+        _apkServer.Start(apk);
+        var url = _apkServer.UrlFor(ips[0]);
+        try { ApkQrImage.Source = QrImageMaker.CreateBitmapSource(url); }
+        catch (Exception ex) { TelMicLog.Warn($"Kod QR APK niedostępny: {ex.Message}"); }
+        ApkUrlText.Text = url;
+        SetApkSharingUi(true);
+        BuildApkStatus.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x81, 0xC7, 0x84));
+        BuildApkStatus.Text = (built
+            ? "APK zbudowany i udostępniony. Zeskanuj kod APARATEM telefonu, aby pobrać aplikację."
+            : "Udostępniam gotowy TelMic.apk. Zeskanuj kod APARATEM telefonu, aby pobrać aplikację.")
+            + " Jeśli pobieranie nie ruszy, pozwól TelMic w zaporze Windows na ruch prywatny (port 52343) i sprawdź, czy telefon jest w tej samej sieci Wi-Fi.";
+        ShowNotice("Kod QR do pobrania APK jest w panelu „Aplikacja na telefon”.");
+    }
+
+    private void SetApkSharingUi(bool sharing)
+    {
+        ApkQrPanel.Visibility = sharing ? Visibility.Visible : Visibility.Collapsed;
+        StopApkServerButton.Visibility = sharing ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumnSpan(EnsureToolsButton, sharing ? 1 : 2);
+    }
+
+    /// <summary>Szuka gotowego TelMic.apk: folder projektu, w górę od exe, folder danych aplikacji.</summary>
+    private static string? FindExistingApk()
+    {
+        var candidates = new List<string>();
+        void Add(string? p) { if (!string.IsNullOrWhiteSpace(p) && !candidates.Contains(p)) candidates.Add(p); }
+        var root = ApkBuilder.FindProjectRoot();
+        if (root is not null) Add(Path.Combine(root, "TelMic.apk"));
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var i = 0; i < 6 && dir is not null; i++, dir = dir.Parent)
+            Add(Path.Combine(dir.FullName, "TelMic.apk"));
+        Add(Path.Combine(Directory.GetCurrentDirectory(), "TelMic.apk"));
+        Add(Path.Combine(AppPaths.DataDir, "TelMic.apk"));
+        foreach (var c in candidates)
+        {
+            try { if (File.Exists(c) && new FileInfo(c).Length > 1_000_000) return c; }
+            catch (Exception) { }
+        }
+        return null;
     }
 
     private void MuteButton_Click(object sender, RoutedEventArgs e) => SetMutedUi(!_settings.Muted);

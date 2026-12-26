@@ -41,10 +41,12 @@ public partial class WizardWindow : Window
     {
         var border = new Border
         {
-            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x17, 0x17, 0x1B)),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(14),
-            Margin = new Thickness(0, 0, 0, 10),
+            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x10, 0x1A, 0x2C)),
+            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x26, 0x36, 0x4F)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(16),
+            Margin = new Thickness(0, 0, 0, 12),
         };
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.Bold, FontSize = 15 });
@@ -187,13 +189,14 @@ public partial class WizardWindow : Window
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
             var bytes = await http.GetByteArrayAsync(url);
             await File.WriteAllBytesAsync(zipPath, bytes);
-            Directory.CreateDirectory(AppPaths.PlatformToolsDir);
-            ZipFile.ExtractToDirectory(zipPath, AppPaths.PlatformToolsDir, overwriteFiles: true);
+            // Zip z platform-tools zawiera folder „platform-tools” w korzeniu — rozpakowujemy
+            // do katalogu danych, żeby adb.exe trafił w AppPaths.AdbExe
+            // (%LocalAppData%\TelMic\platform-tools\adb.exe), a nie o poziom za głęboko.
+            ZipFile.ExtractToDirectory(zipPath, AppPaths.DataDir, overwriteFiles: true);
             try { File.Delete(zipPath); } catch { }
             App.Settings.AdbPath = AppPaths.AdbExe;
             App.Settings.Save();
-            App.Adb.AdbPath = AppPaths.AdbExe;
-            App.Adb.Start();
+            App.Adb.SetPathAndRestart(AppPaths.AdbExe);
             TelMicLog.Info($"ADB pobrane z oficjalnego źródła Google: {AppPaths.AdbExe}");
             RefreshAll();
         }

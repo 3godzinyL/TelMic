@@ -498,6 +498,7 @@ public sealed class ApkDownloadServer : IDisposable
 
     public void Start(string apkPath)
     {
+        TryAddFirewallRule();
         Stop();
         _apkPath = apkPath;
         _token = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
@@ -509,6 +510,24 @@ public sealed class ApkDownloadServer : IDisposable
     }
 
     public string UrlFor(IPAddress ip) => $"http://{ip}:{Port}/apk/{_token}/TelMic.apk";
+
+    // Reguła zapory dla portu pobierania (wymaga uprawnień administratora — błąd ignorujemy,
+    // użytkownik może zezwolić ręcznie na zapytaniu zapory lub w ustawieniach Windows).
+    private void TryAddFirewallRule()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("netsh",
+                "advfirewall firewall add rule name=\"TelMic APK download\" dir=in action=allow protocol=TCP localport=52343 profile=private enable=yes")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var p = Process.Start(psi);
+            p?.WaitForExit(5000);
+        }
+        catch (Exception) { }
+    }
 
     public void Stop()
     {

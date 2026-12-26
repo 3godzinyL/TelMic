@@ -12,6 +12,8 @@
     <RootNamespace>TelMic.Windows</RootNamespace>
     <AssemblyName>TelMic</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>AppIcon.ico</ApplicationIcon>
+    <Version>1.2.0</Version>
     <!-- Publikacja self-contained win-x64 jest w scripts/build-windows.ps1 -->
   </PropertyGroup>
   <ItemGroup>

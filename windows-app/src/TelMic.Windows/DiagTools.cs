@@ -17,26 +17,60 @@ public static class DiagTools
 
     public static List<IPAddress> GetLocalIpv4()
     {
-        var result = new List<IPAddress>();
+        var entries = new List<(IPAddress Ip, bool HasGateway, bool Virtual)>();
         try
         {
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if (ni.OperationalStatus != OperationalStatus.Up) continue;
                 if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                foreach (var addr in ni.GetIPProperties().UnicastAddresses)
+                if (ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue; // VPN/tunele nie nadają się na adres LAN
+                var props = ni.GetIPProperties();
+                var hasGateway = props.GatewayAddresses.Any(g =>
+                    g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
+                var name = (ni.Name + " " + ni.Description).ToLowerInvariant();
+                var virtualCard = name.Contains("vmware") || name.Contains("virtualbox")
+                    || name.Contains("hyper-v") || name.Contains("vethernet") || name.Contains("tap")
+                    || name.Contains("wintun") || name.Contains("#");
+                foreach (var addr in props.UnicastAddresses)
                 {
                     if (addr.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(addr.Address))
-                        result.Add(addr.Address);
+                        entries.Add((addr.Address, hasGateway, virtualCard));
                 }
             }
         }
         catch { }
-        var preferred = result
-            .OrderBy(a => IsPrivate(a) ? 0 : 1)
-            .ThenBy(a => a.ToString())
+        var result = entries.Select(e => e.Ip).ToList();
+        // Adresy link-local (169.254.x.x — martwe karty) pokazujemy tylko, gdy nie ma innych.
+        var routable = entries.Where(e => !IsLinkLocal(e.Ip)).ToList();
+        var src = routable.Count > 0 ? routable : entries;
+        // Kolejność: najpierw karty z bramą domyślną (prawdziwy LAN), potem 192.168,
+        // 172.16/12, CGNAT, 10.x, na końcu karty wirtualne (VMware/VPN) — one często mylone są z LAN.
+        return src.GroupBy(e => e.Ip.ToString())
+            .Select(g => g.First())
+            .OrderByDescending(e => e.HasGateway)
+            .ThenBy(e => AddressPriority(e.Ip))
+            .ThenBy(e => e.Virtual)
+            .ThenBy(e => e.Ip.ToString())
+            .Select(e => e.Ip)
             .ToList();
-        return preferred;
+    }
+
+    private static bool IsLinkLocal(IPAddress ip)
+    {
+        var b = ip.GetAddressBytes();
+        return b.Length == 4 && b[0] == 169 && b[1] == 254;
+    }
+
+    private static int AddressPriority(IPAddress ip)
+    {
+        var b = ip.GetAddressBytes();
+        if (b.Length != 4) return 9;
+        if (b[0] == 192 && b[1] == 168) return 0;
+        if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return 1;
+        if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return 2;
+        if (b[0] == 10) return 3;
+        return 4;
     }
 
     public static bool IsPrivate(IPAddress ip)
@@ -127,20 +161,26 @@ public static class DiagTools
             || output is not null && output.Contains("Zasada", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Dodaje reguły zapory dla sieci prywatnych (wymaga potwierdzenia UAC — wołane z kreatora).</summary>
+    /// <summary>Nazwy pozostałych reguł zapory (jak w instalatorze).</summary>
+    public const string FirewallRuleApk = "TelMic — pobieranie APK (TCP)";
+    public const string FirewallRuleMdns = "TelMic — mDNS (UDP)";
+
+    /// <summary>Dodaje WSZYSTKIE reguły zapory (sterowanie, dźwięk, pobieranie APK, mDNS) — JEDNO okno UAC.</summary>
     public static bool AddFirewallRulesViaUac()
     {
         try
         {
-            var args = $"advfirewall firewall add rule name=\"{FirewallRuleTcp}\" dir=in action=allow protocol=TCP localport={TelMic.Core.Protocol.ControlPort} profile=private enable=yes";
-            var psi = new ProcessStartInfo("netsh", args) { UseShellExecute = true, Verb = "runas" };
+            var cmds = string.Join(" & ", new[]
+            {
+                $"netsh advfirewall firewall add rule name=\"{FirewallRuleTcp}\" dir=in action=allow protocol=TCP localport={TelMic.Core.Protocol.ControlPort} profile=private,domainauthenticated enable=yes",
+                $"netsh advfirewall firewall add rule name=\"{FirewallRuleUdp}\" dir=in action=allow protocol=UDP localport={TelMic.Core.Protocol.AudioPort} profile=private,domainauthenticated enable=yes",
+                $"netsh advfirewall firewall add rule name=\"{FirewallRuleApk}\" dir=in action=allow protocol=TCP localport=52343 profile=private,domainauthenticated enable=yes",
+                $"netsh advfirewall firewall add rule name=\"{FirewallRuleMdns}\" dir=in action=allow protocol=UDP localport=5353 profile=private,domainauthenticated enable=yes",
+            });
+            var psi = new ProcessStartInfo("cmd.exe", "/c " + cmds) { UseShellExecute = true, Verb = "runas", CreateNoWindow = true };
             using var p = Process.Start(psi);
             p?.WaitForExit(120_000);
-            var args2 = $"advfirewall firewall add rule name=\"{FirewallRuleUdp}\" dir=in action=allow protocol=UDP localport={TelMic.Core.Protocol.AudioPort} profile=private enable=yes";
-            var psi2 = new ProcessStartInfo("netsh", args2) { UseShellExecute = true, Verb = "runas" };
-            using var p2 = Process.Start(psi2);
-            p2?.WaitForExit(120_000);
-            return FirewallRuleExists(FirewallRuleTcp);
+            return FirewallRuleExists(FirewallRuleTcp) && FirewallRuleExists(FirewallRuleUdp);
         }
         catch
         {

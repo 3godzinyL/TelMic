@@ -2,167 +2,223 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="TelMic — mikrofon z telefonu"
-        Width="520" Height="760" MinWidth="460" MinHeight="600"
+        Width="560" Height="820" MinWidth="500" MinHeight="620"
         Background="{StaticResource BgBrush}" Foreground="White"
         WindowStartupLocation="CenterScreen">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="18" >
-            <Border Height="6" CornerRadius="3" Background="{StaticResource AccentBrush}" Margin="0,0,0,14" />
-            <TextBlock Text="TelMic — mikrofon z telefonu" FontSize="27" FontWeight="Bold" />
-            <TextBlock Text="Wybierz mikrofon „CABLE Output” w Discordzie, Teams, OBS lub grze — Twój głos poleci z telefonu."
-                       TextWrapping="Wrap" Foreground="#9FB3C8" FontSize="13" Margin="0,6,0,0" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="20">
 
-            <!-- Status połączenia -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="Lamp" Width="18" Height="18" Fill="Gray" VerticalAlignment="Center" />
-                        <TextBlock x:Name="StatusText" Text="Niepołączony" FontSize="19" FontWeight="Bold" Margin="10,0,0,0" />
-                    </StackPanel>
-                    <TextBlock x:Name="PhoneText" Text="Czekam na telefon…" Foreground="#BDBDBD" Margin="26,4,0,0" TextWrapping="Wrap" />
-                    <Grid Margin="26,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="Połączenie:" Foreground="#BDBDBD" />
-                        <TextBlock Grid.Column="1" x:Name="TransportText" Text="—" Margin="6,0,0,0" />
-                        <TextBlock Grid.Column="2" Text="Opóźnienie:" Foreground="#BDBDBD" />
-                        <TextBlock Grid.Column="3" x:Name="LatencyText" Text="—" Margin="6,0,0,0" />
-                    </Grid>
-                    <TextBlock x:Name="BatteryText" Foreground="#BDBDBD" Margin="26,4,0,0" />
+            <!-- ===== Nagłówek ===== -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="54" Height="54" CornerRadius="16" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
+                    <TextBlock Text="T" FontSize="28" FontWeight="Bold" Foreground="#052E2B" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="TelMic — mikrofon z telefonu" FontSize="24" FontWeight="Bold" />
+                    <TextBlock Text="Wybierz mikrofon „CABLE Output” w Discordzie, Teams, OBS lub grze — Twój głos poleci z telefonu."
+                               Style="{StaticResource DimText}" Margin="0,3,0,0" />
                 </StackPanel>
-            </Border>
+            </Grid>
 
-            <!-- Ostatnie telefony -->
+            <!-- ===== Status połączenia ===== -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel>
-                        <TextBlock Text="Ostatnie telefony" Style="{StaticResource SectionTitle}" />
-                        <Button x:Name="ClearRecentButton" Content="Wyczyść" HorizontalAlignment="Right"
-                                Background="Transparent" Foreground="#7DD3FC" BorderThickness="0"
-                                Padding="8,2" Click="ClearRecent_Click" />
+                        <Ellipse x:Name="Lamp" Width="22" Height="22" Fill="Gray" Stroke="#0B1220" StrokeThickness="2"
+                                 VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="StatusText" Text="Niepołączony" FontSize="20" FontWeight="Bold" />
+                            <TextBlock x:Name="PhoneText" Text="Czekam na telefon…" Foreground="#BDBDBD" FontSize="13"
+                                       TextWrapping="Wrap" Margin="0,2,0,0" />
+                        </StackPanel>
                     </DockPanel>
-                    <TextBlock x:Name="RecentEmptyText" Foreground="#9FB3C8" TextWrapping="Wrap" Margin="0,6,0,0"
-                               Text="Po pierwszym połączeniu zapisze się tu telefon — od razu widać ostatni adres i czas połączenia. Kliknięcie wpisu kopiuje adres IP." />
-                    <StackPanel x:Name="RecentList" Margin="0,8,0,0" />
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource MetricTile}">
+                            <StackPanel>
+                                <TextBlock Text="POŁĄCZENIE" Style="{StaticResource CaptionText}" />
+                                <TextBlock x:Name="TransportText" Text="—" FontWeight="SemiBold" FontSize="14" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource MetricTile}" Margin="8,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="OPÓŹNIENIE" Style="{StaticResource CaptionText}" />
+                                <TextBlock x:Name="LatencyText" Text="—" FontWeight="SemiBold" FontSize="14" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource MetricTile}" Margin="8,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="BATERIA TEL." Style="{StaticResource CaptionText}" />
+                                <TextBlock x:Name="BatteryText" Text="—" FontWeight="SemiBold" FontSize="14" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </StackPanel>
             </Border>
 
-            <!-- Parowanie -->
-            <Border x:Name="PairingPanel" Background="#14301F" BorderBrush="#2E7D46" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,12,0,0" Visibility="Collapsed">
+            <!-- ===== Parowanie ===== -->
+            <Border x:Name="PairingPanel" Background="#0F2B1E" BorderBrush="#2DD4BF" BorderThickness="1" CornerRadius="18" Padding="18" Margin="0,14,0,0" Visibility="Collapsed">
                 <StackPanel HorizontalAlignment="Center">
-                    <TextBlock Text="PAROWANIE — kod na obu ekranach" FontWeight="Bold" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="PairCodeText" Text="000000" FontSize="44" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,6,0,0" />
+                    <TextBlock Text="PAROWANIE — KOD NA OBU EKRANACH" FontWeight="Bold" FontSize="12" Foreground="#5EEAD4" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="PairCodeText" Text="000000" FontFamily="Consolas" FontSize="44" FontWeight="Bold" Foreground="#7CF5E3" HorizontalAlignment="Center" Margin="0,6,0,0" />
                     <TextBlock Text="Porównaj kod z telefonem i kliknij tam „Sparuj”. Kod wygasa po 3 minutach."
                                TextWrapping="Wrap" HorizontalAlignment="Center" Foreground="#CFD8CF" />
                 </StackPanel>
             </Border>
 
-            <!-- Poziom i wzmocnienie -->
+            <!-- ===== Poziom, wzmocnienie, akcje ===== -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel>
-                        <TextBlock Text="Poziom dźwięku" />
-                        <TextBlock x:Name="LevelText" Text="0%" HorizontalAlignment="Right" Foreground="#90CAF9" />
+                        <TextBlock Text="POZIOM DŹWIĘKU" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="LevelText" Text="0%" HorizontalAlignment="Right" FontWeight="Bold" Foreground="#2DD4BF" />
                     </DockPanel>
-                    <ProgressBar x:Name="LevelBar" Height="14" Minimum="0" Maximum="100" Margin="0,6,0,0" Foreground="#2DD4BF" Background="#1E293B" />
-                    <DockPanel Margin="0,14,0,0">
-                        <TextBlock Text="Wzmocnienie" />
-                        <TextBlock x:Name="GainText" Text="100%" HorizontalAlignment="Right" Foreground="#90CAF9" />
+                    <ProgressBar x:Name="LevelBar" Style="{StaticResource LevelBarStyle}" Minimum="0" Maximum="100" Margin="0,8,0,0" />
+                    <DockPanel Margin="0,16,0,0">
+                        <TextBlock Text="WZMOCNIENIE" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="GainText" Text="100%" HorizontalAlignment="Right" FontWeight="Bold" Foreground="#2DD4BF" />
                     </DockPanel>
-                    <Slider x:Name="GainSlider" Minimum="50" Maximum="200" Value="100" TickFrequency="5" Margin="0,4,0,0" />
-                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button x:Name="MuteButton" Content="Wycisz (Ctrl+Alt+M)" Width="200" Height="40" Style="{StaticResource PrimaryButton}" Click="MuteButton_Click" />
-                        <Button x:Name="DisconnectButton" Content="Odłącz telefon" Width="150" Height="40" Margin="10,0,0,0" IsEnabled="False" Click="DisconnectButton_Click" />
-                    </StackPanel>
+                    <Slider x:Name="GainSlider" Minimum="50" Maximum="200" Value="100" TickFrequency="5" Margin="0,2,0,0" />
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="MuteButton" Content="Wycisz (Ctrl+Alt+M)" Height="46" FontSize="14" Style="{StaticResource PrimaryButton}" Click="MuteButton_Click" />
+                        <Button x:Name="DisconnectButton" Grid.Column="1" Content="Odłącz telefon" Height="46" FontSize="14" Margin="10,0,0,0" IsEnabled="False" Click="DisconnectButton_Click" />
+                    </Grid>
                 </StackPanel>
             </Border>
 
-            <TextBlock x:Name="NoticeText" Foreground="#FFB74D" TextWrapping="Wrap" Margin="2,10,2,0" />
+            <TextBlock x:Name="NoticeText" Foreground="#FBBF24" TextWrapping="Wrap" Margin="2,12,2,0" FontSize="13" />
 
-            <!-- Ustawienia -->
+            <!-- ===== Ostatnie telefony ===== -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock Text="Ostatnie telefony" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0" />
+                        <Button x:Name="ClearRecentButton" Content="Wyczyść" Style="{StaticResource GhostButton}"
+                                HorizontalAlignment="Right" VerticalAlignment="Center" Click="ClearRecent_Click" />
+                    </DockPanel>
+                    <TextBlock x:Name="RecentEmptyText" Style="{StaticResource DimText}" Margin="0,6,0,0"
+                               Text="Po pierwszym połączeniu zapisze się tu telefon — od razu widać ostatni adres i czas połączenia. Kliknięcie wpisu kopiuje adres IP." />
+                    <StackPanel x:Name="RecentList" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- ===== Ustawienia ===== -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Text="Ustawienia" Style="{StaticResource SectionTitle}" />
-                    <CheckBox x:Name="AlwaysTransmitCheck" Content="Zawsze nadawaj (telefon nie śpi) — większe zużycie baterii telefonu"
-                              Foreground="White" Margin="0,10,0,0" Checked="AlwaysTransmit_Changed" Unchecked="AlwaysTransmit_Changed" />
-                    <CheckBox x:Name="AutostartCheck" Content="Startuj z Windows (do zasobnika)"
-                              Foreground="White" Margin="0,8,0,0" Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
-                    <CheckBox x:Name="TrayCheck" Content="Po zamknięciu okna ukryj w zasobniku (nie kończ)"
-                              Foreground="White" Margin="0,8,0,0" Checked="Tray_Changed" Unchecked="Tray_Changed" />
-                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                        <TextBlock Text="Jakość dźwięku:" VerticalAlignment="Center" />
-                        <ComboBox x:Name="BitrateCombo" Width="250" Margin="10,0,0,0" Background="#1E293B" Foreground="White" BorderBrush="#334155" SelectionChanged="BitrateCombo_SelectionChanged">
-                            <ComboBoxItem Content="Jakość standardowa (32 kb/s)" Tag="32000" />
-                            <ComboBoxItem Content="Jakość wyższa (64 kb/s)" Tag="64000" />
-                        </ComboBox>
+                    <StackPanel Margin="0,2,0,10">
+                        <CheckBox x:Name="AlwaysTransmitCheck" Content="Zawsze nadawaj"
+                                  Checked="AlwaysTransmit_Changed" Unchecked="AlwaysTransmit_Changed" />
+                        <TextBlock Text="Telefon nie śpi i nadaje dźwięk zawsze — większe zużycie baterii telefonu."
+                                   Style="{StaticResource DimText}" FontSize="12" Margin="58,2,0,0" />
                     </StackPanel>
+                    <StackPanel Margin="0,0,0,10">
+                        <CheckBox x:Name="AutostartCheck" Content="Startuj z Windows (do zasobnika)"
+                                  Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,12">
+                        <CheckBox x:Name="TrayCheck" Content="Po zamknięciu okna ukryj w zasobniku (nie kończ)"
+                                  Checked="Tray_Changed" Unchecked="Tray_Changed" />
+                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Jakość dźwięku:" VerticalAlignment="Center" />
+                        <ComboBox x:Name="BitrateCombo" Grid.Column="1" Margin="12,0,0,0" Height="36"
+                                  SelectionChanged="BitrateCombo_SelectionChanged">
+                            <ComboBoxItem Content="Standardowa (32 kb/s)" Tag="32000" />
+                            <ComboBoxItem Content="Wyższa (64 kb/s)" Tag="64000" />
+                        </ComboBox>
+                    </Grid>
                 </StackPanel>
             </Border>
 
-            <!-- QR / adres -->
+            <!-- ===== QR / adres ===== -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Text="Połącz po Wi-Fi bez wyszukiwania" Style="{StaticResource SectionTitle}" />
                     <TextBlock Text="Zeskanuj kod QR aplikacją TelMic na telefonie (Ustawienia → Zeskanuj kod QR)."
-                               TextWrapping="Wrap" Foreground="#BDBDBD" Margin="0,4,0,0" />
-                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Border Background="White" CornerRadius="12" Padding="8" Width="166" Height="166"><Image x:Name="QrImage" Width="150" Height="150" Stretch="Uniform" /></Border>
-                        <StackPanel Margin="14,0,0,0" Width="240">
-                            <TextBlock Text="Adresy IP tego komputera:" Foreground="#BDBDBD" />
-                            <TextBlock x:Name="IpText" TextWrapping="Wrap" FontFamily="Consolas" />
+                               Style="{StaticResource DimText}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Border Background="White" CornerRadius="14" Padding="8" Width="158" Height="158" VerticalAlignment="Top">
+                            <Image x:Name="QrImage" Stretch="Uniform" />
+                        </Border>
+                        <StackPanel Margin="14,0,0,0" Width="248">
+                            <TextBlock Text="Adresy IP tego komputera:" Style="{StaticResource CaptionText}" />
+                            <TextBlock x:Name="IpText" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13" Margin="0,4,0,0" />
                             <TextBlock Text="Telefon i komputer muszą być w tej samej sieci Wi-Fi (nie sieci gościnnej). Port sterowania to 52341."
-                                       TextWrapping="Wrap" Foreground="#BDBDBD" Margin="0,8,0,0" />
+                                       Style="{StaticResource DimText}" FontSize="12" Margin="0,8,0,0" />
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </Border>
 
-            <!-- Budowanie APK + pobranie kodem QR -->
+            <!-- ===== Aplikacja na telefon (APK) ===== -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="Aplikacja na telefon (APK z kodu QR)" Style="{StaticResource SectionTitle}" />
-                    <TextBlock TextWrapping="Wrap" Foreground="#BDBDBD" Margin="0,4,0,0"
-                               Text="TelMic sam skompiluje aplikację na telefon z tego projektu i pokaże kod QR. Zeskanuj go telefonem — pobierze APK prosto z tego komputera (sieć domowa, za darmo, bez chmury). Brakującą Javę 21 i Android SDK TelMic pobierze sam (pierwszy raz: kilka minut)." />
-                    <StackPanel Margin="0,10,0,0">
-                        <TextBlock x:Name="JavaStatusText" Text="Java 21: sprawdzanie…" Foreground="#9FB3C8" TextWrapping="Wrap" />
-                        <TextBlock x:Name="SdkStatusText" Text="Android SDK: sprawdzanie…" Foreground="#9FB3C8" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    <TextBlock Text="Aplikacja na telefon" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Style="{StaticResource DimText}"
+                               Text="Gotowy plik TelMic.apk z folderu projektu możesz od razu udostępnić telefonowi kodem QR — bez kompilacji. Telefon pobierze go prosto z tego komputera (sieć domowa, za darmo, bez chmury). Kod QR zeskanuj APARATEM telefonu." />
+                    <StackPanel Margin="0,12,0,0">
+                        <TextBlock x:Name="JavaStatusText" Text="Java 21: sprawdzanie…" Foreground="#9FB3C8" TextWrapping="Wrap" FontSize="13" />
+                        <TextBlock x:Name="SdkStatusText" Text="Android SDK: sprawdzanie…" Foreground="#9FB3C8" TextWrapping="Wrap" FontSize="13" Margin="0,2,0,0" />
                     </StackPanel>
-                    <StackPanel Margin="0,10,0,0">
-                        <Button x:Name="BuildApkButton" Content="Zbuduj APK i pokaż kod do pobrania" Width="432" Height="40" Style="{StaticResource PrimaryButton}"
-                                Click="BuildApkButton_Click" />
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <Button x:Name="EnsureToolsButton" Content="Pobierz brakujące narzędzia" Width="211" Height="36" Click="EnsureTools_Click" />
-                            <Button x:Name="StopApkServerButton" Content="Zatrzymaj udostępnianie" Width="211" Height="36" Margin="10,0,0,0"
-                                    Visibility="Collapsed" Click="StopApkServer_Click" />
-                        </StackPanel>
-                    </StackPanel>
-                    <ProgressBar x:Name="BuildApkProgress" Height="10" IsIndeterminate="True" Margin="0,10,0,0" Foreground="#14B8A6" Background="#1E293B" Visibility="Collapsed" />
-                    <TextBlock x:Name="BuildApkStatus" Foreground="#9FB3C8" TextWrapping="Wrap" Margin="0,8,0,0"
-                               Text="Gotowe APK jest też w głównym folderze projektu (TelMic.apk) — wtedy nie trzeba nic budować." />
-                    <StackPanel x:Name="ApkQrPanel" Orientation="Horizontal" Margin="0,12,0,0" Visibility="Collapsed">
-                        <Border Background="White" CornerRadius="12" Padding="8" Width="186" Height="186"><Image x:Name="ApkQrImage" Width="170" Height="170" Stretch="Uniform" /></Border>
-                        <StackPanel Margin="14,0,0,0" Width="255">
-                            <TextBlock Text="Zeskanuj telefonem:" FontWeight="Bold" />
+                    <Button x:Name="ShareApkButton" Content="Pokaż kod QR z gotowego APK (TelMic.apk)" Height="44" FontSize="14"
+                            Style="{StaticResource PrimaryButton}" Margin="0,12,0,0" Click="ShareApkButton_Click" />
+                    <Button x:Name="BuildApkButton" Content="Zbuduj APK od nowa z kodu i pokaż kod QR" Height="40" Margin="0,8,0,0"
+                            Click="BuildApkButton_Click" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="EnsureToolsButton" Content="Pobierz brakujące narzędzia" Height="38" Click="EnsureTools_Click" />
+                        <Button x:Name="StopApkServerButton" Grid.Column="1" Content="Zatrzymaj udostępnianie" Height="38" Margin="10,0,0,0"
+                                Visibility="Collapsed" Click="StopApkServer_Click" />
+                    </Grid>
+                    <ProgressBar x:Name="BuildApkProgress" Height="8" IsIndeterminate="True" Margin="0,12,0,0" Foreground="#14B8A6" Background="#1E293B" Visibility="Collapsed" />
+                    <TextBlock x:Name="BuildApkStatus" Foreground="#9FB3C8" TextWrapping="Wrap" Margin="0,10,0,0" FontSize="13"
+                               Text="Gotowe APK (TelMic.apk) leży w głównym folderze projektu. Kompilacja jest potrzebna tylko po zmianach w kodzie telefonu." />
+                    <StackPanel x:Name="ApkQrPanel" Orientation="Horizontal" Margin="0,14,0,0" Visibility="Collapsed">
+                        <Border Background="White" CornerRadius="14" Padding="8" Width="186" Height="186" VerticalAlignment="Top">
+                            <Image x:Name="ApkQrImage" Stretch="Uniform" />
+                        </Border>
+                        <StackPanel Margin="14,0,0,0" Width="238">
+                            <TextBlock Text="Zeskanuj aparatem telefonu:" FontWeight="Bold" />
                             <TextBlock x:Name="ApkUrlText" TextWrapping="Wrap" FontFamily="Consolas" Foreground="#7DD3FC" Margin="0,4,0,0" />
-                            <TextBlock TextWrapping="Wrap" Foreground="#BDBDBD" Margin="0,8,0,0"
+                            <TextBlock Style="{StaticResource DimText}" FontSize="12" Margin="0,8,0,0"
                                        Text="Telefon pobierze plik z tego komputera. Potem dotknij pobranego pliku, aby zainstalować (Android może zapytać o zgodę na instalację z przeglądarki — dotyczy tylko tego pliku). Udostępnianie działa, dopóki nie klikniesz „Zatrzymaj udostępnianie”." />
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </Border>
 
-            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                <Button x:Name="WizardButton" Content="Kreator pierwszego uruchomienia" Width="232" Height="40" Click="WizardButton_Click" />
-                <Button x:Name="DiagButton" Content="Eksportuj diagnostykę…" Width="232" Height="40" Margin="10,0,0,0" Click="DiagButton_Click" />
-            </StackPanel>
+            <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="WizardButton" Content="Kreator pierwszego uruchomienia" Height="42" Click="WizardButton_Click" />
+                <Button x:Name="DiagButton" Grid.Column="1" Content="Eksportuj diagnostykę…" Height="42" Margin="10,0,0,0" Click="DiagButton_Click" />
+            </Grid>
 
-            <TextBlock x:Name="StatsText" Foreground="#80868B" FontSize="12" Margin="0,14,0,0" TextWrapping="Wrap" />
-            <TextBlock Text="Skrót wyciszenia: Ctrl+Alt+M • Bez kont, chmury i telemetrii • Działa na Windows 10 22H2 i Windows 11."
-                       Foreground="#80868B" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+            <TextBlock x:Name="StatsText" Foreground="#7A90A8" FontSize="12" Margin="0,14,0,0" TextWrapping="Wrap" />
+            <TextBlock Text="Skrót wyciszenia: Ctrl+Alt+M • Bez kont, chmury i telemetrii • Windows 10 22H2 i Windows 11"
+                       Foreground="#7A90A8" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" HorizontalAlignment="Center" />
         </StackPanel>
     </ScrollViewer>
 </Window>

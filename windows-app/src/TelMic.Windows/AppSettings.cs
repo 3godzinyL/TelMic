@@ -7,6 +7,7 @@ namespace TelMic.Windows;
 /// <summary>Ustawienia aplikacji (plik JSON w %LocalAppData%\TelMic\settings.json).</summary>
 public sealed class AppSettings
 {
+    private readonly object _saveGate = new();
     public bool StartWithWindows { get; set; }
     public bool MinimizeToTray { get; set; } = true;
     public bool AlwaysTransmit { get; set; }
@@ -23,6 +24,7 @@ public sealed class AppSettings
     {
         try
         {
+            RecentPhones ??= new List<RecentPhone>();
             RecentPhones.RemoveAll(r =>
                 string.Equals(r.Address, address, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(r.Transport, transport, StringComparison.OrdinalIgnoreCase));
@@ -44,6 +46,7 @@ public sealed class AppSettings
 
     public void ClearRecentPhones()
     {
+        RecentPhones ??= new List<RecentPhone>();
         RecentPhones.Clear();
         Save();
     }
@@ -53,8 +56,23 @@ public sealed class AppSettings
 
     public void Save()
     {
-        Directory.CreateDirectory(AppPaths.DataDir);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        // Zapisują stąd wątki sieciowe i UI naraz — jeden zapis na raz i bez rzucania:
+        // awaria pliku ustawień nie może wywracać aplikacji (np. zatrzymany zapis przy przeciągnięciu suwaka).
+        lock (_saveGate)
+        {
+            try
+            {
+                Directory.CreateDirectory(AppPaths.DataDir);
+                var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+                var tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, json);
+                File.Move(tmp, FilePath, overwrite: true);
+            }
+            catch (Exception ex)
+            {
+                TelMicLog.Warn($"Nie udało się zapisać ustawień: {ex.Message}");
+            }
+        }
     }
 
     public static AppSettings Load()
@@ -65,7 +83,11 @@ public sealed class AppSettings
             if (File.Exists(path))
             {
                 var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path));
-                if (loaded is not null) return loaded;
+                if (loaded is not null)
+                {
+                    loaded.RecentPhones = loaded.RecentPhones?.Where(r => r is not null).ToList() ?? new List<RecentPhone>();
+                    return loaded;
+                }
             }
         }
         catch (Exception ex)
