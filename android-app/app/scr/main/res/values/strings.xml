@@ -70,7 +70,7 @@
     <string name="title_battery">Oszczędzanie baterii</string>
     <string name="title_qr">Kod QR</string>
 
-    <string name="pairing_intro">Na komputerze uruchom aplikację TelMic i kliknij „Sparuj”. Ten sam 6-cyfrowy kod musi pojawić się na obu ekranach.</string>
+    <string name="pairing_intro">Ten sam 6-cyfrowy kod musi pojawić się na obu ekranach. Porównaj go i kliknij „Sparuj” poniżej.</string>
     <string name="pairing_code_label">Kod parowania</string>
     <string name="pairing_wait">Czekam na komputer…</string>
     <string name="pairing_done">Sparowano! Od teraz łączenie będzie automatyczne.</string>
@@ -88,7 +88,7 @@
     <string name="settings_forget">Zapomnij sparowany komputer</string>
     <string name="settings_forget_confirm">Czy na pewno chcesz zapomnieć sparowany komputer? Następnym razem trzeba będzie sparować od nowa.</string>
 
-    <string name="qr_hint">Zeskanuj kod QR pokazany na komputerze. Zawiera on adres i klucz parowania.</string>
+    <string name="qr_hint">Zeskanuj kod QR pokazany na komputerze (panel „Połącz po Wi-Fi”). Zawiera on adres IP komputera i odcisk jego certyfikatu. Kod QR do pobrania aplikacji zeskanuj aparatem telefonu, nie tutaj.</string>
     <string name="ip_hint">Adres IP komputera (np. 192.168.1.20)</string>
     <string name="ip_invalid">To nie wygląda na poprawny adres IP.</string>
 

@@ -2,10 +2,10 @@
 <resources>
     <!-- Ciemny, minimalny motyw. Czerń = oszczędność baterii na OLED. -->
     <style name="Theme.TelMic" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#000000</item>
-        <item name="android:colorBackground">#000000</item>
+        <item name="android:windowBackground">#07090F</item>
+        <item name="android:colorBackground">#07090F</item>
         <item name="android:textColor">#FFFFFF</item>
-        <item name="android:statusBarColor">#000000</item>
-        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:statusBarColor">#07090F</item>
+        <item name="android:navigationBarColor">#07090F</item>
     </style>
 </resources>

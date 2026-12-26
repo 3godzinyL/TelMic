@@ -36,7 +36,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,6 +58,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,6 +66,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -91,7 +106,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF2DD4BF), onPrimary = Color(0xFF06201B), secondary = Color(0xFF7DD3FC), background = Color(0xFF07090F), surface = Color(0xFF111827), onSurface = Color.White, error = Color(0xFFFF6B6B))) {
+            MaterialTheme(colorScheme = darkColorScheme(
+                primary = Color(0xFF2DD4BF), onPrimary = Color(0xFF052E2B),
+                secondary = Color(0xFF7DD3FC), background = Color(0xFF07090F),
+                surface = Color(0xFF111827), surfaceVariant = Color(0xFF16233A),
+                onSurface = Color.White, onSurfaceVariant = Color(0xFF9FB3C8),
+                outline = Color(0xFF2A3D5C), error = Color(0xFFFF6B6B)
+            )) {
                 TelMicApp()
             }
         }
@@ -118,6 +139,21 @@ private fun TelMicApp() {
 
     var localNetDeniedDialog by remember { mutableStateOf(false) }
     var pendingConnect by remember { mutableStateOf(false) }
+    var pairConfirmSent by remember { mutableStateOf(false) }
+    var pairSlowHint by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state) {
+        if (state !is ConnectionState.WaitingPair) {
+            pairConfirmSent = false
+            pairSlowHint = false
+        }
+    }
+    LaunchedEffect(pairConfirmSent) {
+        if (pairConfirmSent) {
+            kotlinx.coroutines.delay(8000)
+            pairSlowHint = true
+        }
+    }
 
     fun startServiceNow() {
         val intent = MicService.startIntent(context)
@@ -127,7 +163,7 @@ private fun TelMicApp() {
     val localNetLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (pendingConnect) {
             pendingConnect = false
-            if (!granted && settings.mode == ConnectionMode.WIFI_ONLY) {
+            if (!granted && Build.VERSION.SDK_INT >= 37 && settings.mode == ConnectionMode.WIFI_ONLY) {
                 localNetDeniedDialog = true
             } else {
                 if (!granted) {
@@ -152,7 +188,7 @@ private fun TelMicApp() {
         val grantedNow = ContextCompat.checkSelfPermission(
             context, PERM_LOCAL_NETWORK
         ) == PackageManager.PERMISSION_GRANTED
-        if (settings.mode != ConnectionMode.USB_ONLY && !grantedNow) {
+        if (Build.VERSION.SDK_INT >= 37 && settings.mode != ConnectionMode.USB_ONLY && !grantedNow) {
             localNetLauncher.launch(PERM_LOCAL_NETWORK) // pendingConnect zostaje true
         } else {
             pendingConnect = false
@@ -174,7 +210,7 @@ private fun TelMicApp() {
             essentialLauncher.launch(missing.toTypedArray())
             return
         }
-        if (settings.mode != ConnectionMode.USB_ONLY && !hasPermission(PERM_LOCAL_NETWORK)) {
+        if (Build.VERSION.SDK_INT >= 37 && settings.mode != ConnectionMode.USB_ONLY && !hasPermission(PERM_LOCAL_NETWORK)) {
             // Android 17: zgoda na sieć lokalną przed pierwszym połączeniem po Wi-Fi.
             // Kabel (127.0.0.1) działa bez niej — po odmowie i tak próbujemy.
             pendingConnect = true
@@ -219,14 +255,38 @@ private fun TelMicApp() {
                     Text(stringResource(R.string.pairing_intro))
                     Spacer(Modifier.height(16.dp))
                     Text(stringResource(R.string.pairing_code_label), style = MaterialTheme.typography.labelLarge)
-                    Text(waiting.code, fontSize = 48.sp, fontWeight = FontWeight.Bold)
+                    Text(waiting.code, fontSize = 48.sp, fontWeight = FontWeight.Bold,
+                        color = Color(0xFF2DD4BF), letterSpacing = 6.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.pairing_wait))
+                    if (pairConfirmSent) {
+                        CircularProgressIndicator(color = Color(0xFF2DD4BF))
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Kod wysłany — czekam na potwierdzenie komputera. Okno zamknie się samo po sparowaniu.",
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        if (pairSlowHint) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "To trwa dłużej niż zwykle — upewnij się, że na obu ekranach jest TEN SAM kod.",
+                                color = Color(0xFFF9A825),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    } else {
+                        Text(stringResource(R.string.pairing_wait))
+                    }
                 }
             },
             confirmButton = {
-                Button(onClick = { MicService.instance?.connectionManager()?.confirmPairing() }) {
-                    Text(stringResource(R.string.btn_pair))
+                Button(
+                    onClick = {
+                        pairConfirmSent = true
+                        MicService.instance?.connectionManager()?.confirmPairing()
+                    },
+                    enabled = !pairConfirmSent
+                ) {
+                    Text(if (pairConfirmSent) "Czekam…" else stringResource(R.string.btn_pair))
                 }
             },
             dismissButton = {
@@ -260,7 +320,12 @@ private fun TelMicApp() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = {
+                    Column {
+                        Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                        Text("telefon jako mikrofon komputera", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
+                    }
+                },
                 navigationIcon = {
                     if (screen != Screen.STATUS) {
                         IconButton(onClick = { screen = Screen.STATUS }) {
@@ -336,6 +401,62 @@ private fun errorText(state: ConnectionState.Error, context: Context): String {
 }
 
 @Composable
+private fun RoundedLevelBar(level: Float, muted: Boolean) {
+    val frac = level.coerceIn(0f, 1f)
+    Box(
+        Modifier.fillMaxWidth().height(14.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(Color(0xFF1F2C47))
+    ) {
+        if (frac > 0.01f) {
+            Box(
+                Modifier.fillMaxWidth(frac).height(14.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(
+                        if (muted) Brush.horizontalGradient(listOf(Color(0xFFB91C1C), Color(0xFFF87171)))
+                        else Brush.horizontalGradient(listOf(Color(0xFF14B8A6), Color(0xFF38BDF8)))
+                    )
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChoiceSection(title: String, content: @Composable () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+        border = BorderStroke(1.dp, Color(0xFF26364F)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(10.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitchCard(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+        border = BorderStroke(1.dp, Color(0xFF26364F)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(desc, style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(checked = checked, onCheckedChange = onChange)
+        }
+    }
+}
+
+@Composable
 private fun StatusScreen(
     state: ConnectionState, level: Float, muted: Boolean, systemMuted: Boolean,
     transport: String, latency: Int, connected: Boolean, pcName: String?,
@@ -349,6 +470,7 @@ private fun StatusScreen(
     var profile by remember { mutableStateOf(settings.profile) }
     var bitrate by remember { mutableStateOf(settings.bitrate) }
     var screenOff by remember { mutableStateOf(settings.screenOffOk) }
+    var micGainPct by remember { mutableStateOf(settings.micGainPercent) }
     var recent by remember { mutableStateOf(settings.recentPcs()) }
 
     fun applyToService() { MicService.instance?.refreshSettingsFromUi() }
@@ -369,60 +491,104 @@ private fun StatusScreen(
 
     val accent = Color(0xFF2DD4BF)
     val cardColor = Color(0xFF111827)
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = Color(0xFF0E7C66),
+        selectedLabelColor = Color.White,
+        containerColor = Color(0xFF1C2A44),
+        labelColor = Color(0xFFB8C6DA)
+    )
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ---- Karta statusu (gradient + kolorowa kropka) ----
+        // ---- Karta statusu: ikona stanu, nazwa komputera, kafelki, poziom ----
+        val statusColor = stateColor(state, muted)
+        val statusIcon = when {
+            state is ConnectionState.Error -> Icons.Filled.Close
+            state is ConnectionState.Searching || state is ConnectionState.Connecting ||
+                state is ConnectionState.Reconnecting || state is ConnectionState.Authenticating ||
+                state is ConnectionState.WaitingPair -> Icons.Filled.Refresh
+            muted -> Icons.Filled.MicOff
+            state is ConnectionState.Streaming -> Icons.Filled.Mic
+            state is ConnectionState.Paired -> Icons.Filled.Check
+            else -> Icons.Filled.PowerSettingsNew
+        }
         Box(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFF0B3B3A), Color(0xFF111827), Color(0xFF0B1220))))
+                .border(1.dp, Color(0xFF1F4A45), RoundedCornerShape(24.dp))
                 .padding(20.dp)
         ) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val color = stateColor(state, muted)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(14.dp).clip(CircleShape).background(color))
-                    Text(stateText(state, muted, context), color = color, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.size(72.dp).clip(CircleShape)
+                        .background(statusColor.copy(alpha = 0.16f))
+                        .border(2.dp, statusColor.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(statusIcon, contentDescription = null, tint = statusColor, modifier = Modifier.size(36.dp))
                 }
+                Text(stateText(state, muted, context), color = statusColor, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 pcName?.takeIf { it.isNotBlank() }?.let { name ->
                     Text("${stringResource(R.string.computer_label)}: $name", color = Color(0xFFBFEFE8), fontWeight = FontWeight.SemiBold)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Text(
-                        stringResource(R.string.transport_label) + ": " + when (transport) {
-                            "usb" -> stringResource(R.string.transport_usb)
-                            "wifi" -> stringResource(R.string.transport_wifi)
-                            else -> stringResource(R.string.transport_none)
-                        },
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        stringResource(R.string.latency_label) + ": " +
-                            if (latency > 0) "$latency ms" else "—",
-                        fontWeight = FontWeight.SemiBold
-                    )
+                Row(Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF0B1526)).padding(10.dp)
+                    ) {
+                        Column {
+                            Text("POŁĄCZENIE", style = MaterialTheme.typography.labelSmall, color = Color(0xFF7A90A8))
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                when (transport) {
+                                    "usb" -> stringResource(R.string.transport_usb)
+                                    "wifi" -> stringResource(R.string.transport_wifi)
+                                    else -> stringResource(R.string.transport_none)
+                                },
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF0B1526)).padding(10.dp)
+                    ) {
+                        Column {
+                            Text("OPÓŹNIENIE", style = MaterialTheme.typography.labelSmall, color = Color(0xFF7A90A8))
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                if (latency > 0) "$latency ms" else "—",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
-                Text(stringResource(R.string.level_label), style = MaterialTheme.typography.labelLarge)
-                LinearProgressIndicator(
-                    progress = { level.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(12.dp),
-                    color = if (muted) Color.Red else Color(0xFF00C853)
-                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.level_label), style = MaterialTheme.typography.labelLarge)
+                    Text("${(level.coerceIn(0f, 1f) * 100).toInt()}%", color = accent, fontWeight = FontWeight.Bold)
+                }
+                RoundedLevelBar(level, muted)
                 if (state is ConnectionState.Searching || state is ConnectionState.Connecting ||
                     state is ConnectionState.Reconnecting || state is ConnectionState.Authenticating
                 ) {
                     CircularProgressIndicator(color = Color(0xFFF9A825))
                 }
                 (state as? ConnectionState.Error)?.let { err ->
-                    Text(errorText(err, context), color = Color(0xFFEF9A9A))
+                    Text(errorText(err, context), color = Color(0xFFEF9A9A), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     if (err.messageRes == "err_localnet_denied") {
                         OutlinedButton(onClick = { openAppSettings(context) }) {
                             Text(stringResource(R.string.btn_open_settings))
                         }
+                    }
+                    if (err.messageRes == "err_cert_mismatch") {
+                        Text("Jak naprawić: Ustawienia → „Zapomnij sparowany komputer”, potem „Połącz” jeszcze raz.",
+                            style = MaterialTheme.typography.bodySmall, color = Color(0xFFF9A825),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
                 if (systemMuted) {
@@ -433,22 +599,34 @@ private fun StatusScreen(
 
         // ---- Główne akcje: Połącz / szybkie Wyciszenie ----
         if (!connected) {
-            Button(onClick = onConnect, modifier = Modifier.fillMaxWidth().height(60.dp),
-                shape = RoundedCornerShape(16.dp)) {
+            Button(
+                onClick = onConnect,
+                modifier = Modifier.fillMaxWidth().height(62.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF14B8A6),
+                    contentColor = Color(0xFF052E2B)
+                )
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.btn_connect), fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
         } else {
             Button(
                 onClick = onToggleMute,
-                modifier = Modifier.fillMaxWidth().height(62.dp),
+                modifier = Modifier.fillMaxWidth().height(64.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (muted) Color(0xFFB3261E) else Color(0xFF0E7C66)
+                    containerColor = if (muted) Color(0xFF881337) else Color(0xFF14B8A6),
+                    contentColor = Color.White
                 )
             ) {
+                Icon(if (muted) Icons.Filled.Mic else Icons.Filled.MicOff, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
                 Text(
                     stringResource(if (muted) R.string.btn_unmute else R.string.btn_mute),
-                    fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White
+                    fontSize = 20.sp, fontWeight = FontWeight.Bold
                 )
             }
             Text(stringResource(R.string.mute_quick_hint), style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
@@ -459,16 +637,47 @@ private fun StatusScreen(
         }
 
         // ---- Tryb oszczędzania baterii: ekran może się wygasić ----
-        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = cardColor)) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_screen_off), fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.settings_screen_off_desc),
-                        style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
+        SettingSwitchCard(
+            title = stringResource(R.string.settings_screen_off),
+            desc = stringResource(R.string.settings_screen_off_desc),
+            checked = screenOff,
+            onChange = {
+                screenOff = it; settings.screenOffOk = it; applyToService()
+            }
+        )
+
+        // ---- Wzmocnienie mikrofonu na telefonie: podgłośnienie własnego głosu u źródła ----
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = cardColor),
+            border = BorderStroke(1.dp, Color(0xFF26364F)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Głośność mojego głosu", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Text("$micGainPct%", color = accent, fontWeight = FontWeight.Bold)
                 }
-                Switch(checked = screenOff, onCheckedChange = {
-                    screenOff = it; settings.screenOffOk = it; applyToService()
-                })
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Podgłaśnia Twój głos już w telefonie. Miękki limiter chroni przed przesterami — bezpiecznie jest do ok. 150%.",
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8)
+                )
+                Slider(
+                    value = micGainPct.toFloat(),
+                    onValueChange = { v ->
+                        micGainPct = v.toInt()
+                        settings.micGainPercent = micGainPct
+                        applyToService()
+                    },
+                    valueRange = 50f..200f
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("50%", style = MaterialTheme.typography.bodySmall, color = Color(0xFF7A90A8))
+                    Text("100%", style = MaterialTheme.typography.bodySmall, color = Color(0xFF7A90A8))
+                    Text("200%", style = MaterialTheme.typography.bodySmall, color = Color(0xFF7A90A8))
+                }
             }
         }
 
@@ -490,14 +699,16 @@ private fun StatusScreen(
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = cardColor),
+                    border = BorderStroke(1.dp, Color(0xFF26364F)),
                     modifier = Modifier.fillMaxWidth().clickable { onQuickConnect(entry) }
                 ) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF0B3B3A)),
+                            Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF0B3B3A)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(if (isUsb) "USB" else "Wi-Fi", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Icon(if (isUsb) Icons.Filled.Usb else Icons.Filled.Wifi,
+                                contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -524,51 +735,62 @@ private fun StatusScreen(
             }
         }
 
-        Text(stringResource(R.string.mode_auto).substringBefore(" ("), style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = mode == ConnectionMode.AUTO, onClick = {
-                mode = ConnectionMode.AUTO; settings.mode = mode; applyToService()
-            }, label = { Text("Auto") })
-            FilterChip(selected = mode == ConnectionMode.USB_ONLY, onClick = {
-                mode = ConnectionMode.USB_ONLY; settings.mode = mode; applyToService()
-            }, label = { Text(stringResource(R.string.transport_usb)) })
-            FilterChip(selected = mode == ConnectionMode.WIFI_ONLY, onClick = {
-                mode = ConnectionMode.WIFI_ONLY; settings.mode = mode; applyToService()
-            }, label = { Text("Wi-Fi") })
+        ChoiceSection(stringResource(R.string.mode_auto).substringBefore(" (")) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = mode == ConnectionMode.AUTO, onClick = {
+                    mode = ConnectionMode.AUTO; settings.mode = mode; applyToService()
+                }, label = { Text("Auto") }, colors = chipColors)
+                FilterChip(selected = mode == ConnectionMode.USB_ONLY, onClick = {
+                    mode = ConnectionMode.USB_ONLY; settings.mode = mode; applyToService()
+                }, label = { Text(stringResource(R.string.transport_usb)) }, colors = chipColors)
+                FilterChip(selected = mode == ConnectionMode.WIFI_ONLY, onClick = {
+                    mode = ConnectionMode.WIFI_ONLY; settings.mode = mode; applyToService()
+                }, label = { Text("Wi-Fi") }, colors = chipColors)
+            }
         }
 
-        Text(stringResource(R.string.profile_talk).substringBefore(" ("), style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = profile == MicProfile.TALK, onClick = {
-                profile = MicProfile.TALK; settings.profile = profile; applyToService()
-            }, label = { Text("Rozmowa") })
-            FilterChip(selected = profile == MicProfile.CLEAN, onClick = {
-                profile = MicProfile.CLEAN; settings.profile = profile; applyToService()
-            }, label = { Text("Czysty") })
+        ChoiceSection(stringResource(R.string.profile_talk).substringBefore(" (")) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = profile == MicProfile.TALK, onClick = {
+                    profile = MicProfile.TALK; settings.profile = profile; applyToService()
+                }, label = { Text("Rozmowa") }, colors = chipColors)
+                FilterChip(selected = profile == MicProfile.CLEAN, onClick = {
+                    profile = MicProfile.CLEAN; settings.profile = profile; applyToService()
+                }, label = { Text("Czysty") }, colors = chipColors)
+            }
         }
 
-        Text(stringResource(R.string.quality_32).substringBefore(" ("), style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = bitrate == 32000, onClick = {
-                bitrate = 32000; settings.bitrate = bitrate; applyToService()
-            }, label = { Text("32 kb/s") })
-            FilterChip(selected = bitrate == 64000, onClick = {
-                bitrate = 64000; settings.bitrate = bitrate; applyToService()
-            }, label = { Text("64 kb/s") })
+        ChoiceSection(stringResource(R.string.quality_32).substringBefore(" (")) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = bitrate == 32000, onClick = {
+                    bitrate = 32000; settings.bitrate = bitrate; applyToService()
+                }, label = { Text("32 kb/s") }, colors = chipColors)
+                FilterChip(selected = bitrate == 64000, onClick = {
+                    bitrate = 64000; settings.bitrate = bitrate; applyToService()
+                }, label = { Text("64 kb/s") }, colors = chipColors)
+            }
         }
 
         Spacer(Modifier.height(4.dp))
-        OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-            Text(stringResource(R.string.title_settings))
-        }
-        OutlinedButton(onClick = onOpenHelp, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-            Text(stringResource(R.string.title_help))
-        }
-        OutlinedButton(onClick = onOpenBattery, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-            Text(stringResource(R.string.title_battery))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(14.dp)) {
+                Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.title_settings))
+            }
+            OutlinedButton(onClick = onOpenHelp, modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(14.dp)) {
+                Text(stringResource(R.string.title_help))
+            }
+            OutlinedButton(onClick = onOpenBattery, modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(14.dp)) {
+                Text(stringResource(R.string.title_battery).substringBefore(" "))
+            }
         }
     }
 }
+
 
 private fun findActivity(context: Context): Activity? {
     var ctx: Context = context
@@ -600,7 +822,8 @@ private fun SettingsScreen(settings: Settings, vault: KeystoreVault, onChanged: 
     var manualIp by remember { mutableStateOf(settings.manualIp) }
     var ipError by remember { mutableStateOf<String?>(null) }
     var confirmForget by remember { mutableStateOf(false) }
-    val paired = vault.loadSharedSecret() != null
+    var pairedVersion by remember { mutableStateOf(0) }
+    val paired = remember(pairedVersion) { vault.loadSharedSecret() != null }
 
     fun scanQr() {
         try {
@@ -626,88 +849,129 @@ private fun SettingsScreen(settings: Settings, vault: KeystoreVault, onChanged: 
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(stringResource(R.string.title_settings), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.title_settings), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.settings_always_transmit))
-                Text(stringResource(R.string.settings_always_transmit_desc), style = MaterialTheme.typography.bodySmall)
-            }
-            Switch(checked = alwaysTx, onCheckedChange = {
-                alwaysTx = it; settings.alwaysTransmit = it; onChanged()
-            })
-        }
-
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.settings_wifi_lock))
-                Text(stringResource(R.string.settings_wifi_lock_desc), style = MaterialTheme.typography.bodySmall)
-            }
-            Switch(checked = wifiLock, onCheckedChange = {
-                wifiLock = it; settings.wifiLock = it; onChanged()
-            })
-        }
-
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.settings_screen_off))
-                Text(stringResource(R.string.settings_screen_off_desc), style = MaterialTheme.typography.bodySmall)
-            }
-            Switch(checked = screenOff, onCheckedChange = {
-                screenOff = it; settings.screenOffOk = it; onChanged()
-            })
-        }
-
-        OutlinedTextField(
-            value = phoneName, onValueChange = { phoneName = it },
-            label = { Text(stringResource(R.string.settings_pc_name)) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true
+        SettingSwitchCard(
+            title = stringResource(R.string.settings_always_transmit),
+            desc = stringResource(R.string.settings_always_transmit_desc),
+            checked = alwaysTx,
+            onChange = { alwaysTx = it; settings.alwaysTransmit = it; onChanged() }
         )
-        Button(onClick = {
-            settings.phoneName = phoneName.trim(); onChanged()
-            Toast.makeText(context, R.string.ip_saved, Toast.LENGTH_SHORT).show()
-        }) { Text(stringResource(R.string.btn_save)) }
-
-        Text(stringResource(R.string.paired_device), style = MaterialTheme.typography.titleMedium)
-        Text(if (paired) (vault.loadPcName() ?: stringResource(R.string.paired_device)) else stringResource(R.string.not_paired_yet))
-        OutlinedButton(onClick = {
-            settings.clearRecentPcs()
-            Toast.makeText(context, R.string.recent_pcs_title, Toast.LENGTH_SHORT).show()
-        }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.recent_clear) + " — " + stringResource(R.string.recent_pcs_title))
-        }
-        OutlinedButton(onClick = { confirmForget = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.settings_forget))
-        }
-
-        Text(stringResource(R.string.btn_enter_ip), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.ip_hint), style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(
-            value = manualIp, onValueChange = { manualIp = it; ipError = null },
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-            isError = ipError != null,
-            supportingText = { ipError?.let { Text(it, color = MaterialTheme.colorScheme.error) } }
+        SettingSwitchCard(
+            title = stringResource(R.string.settings_wifi_lock),
+            desc = stringResource(R.string.settings_wifi_lock_desc),
+            checked = wifiLock,
+            onChange = { wifiLock = it; settings.wifiLock = it; onChanged() }
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = {
-                val ip = manualIp.trim()
-                if (!isValidIpv4(ip)) {
-                    ipError = context.getString(R.string.ip_invalid)
-                } else {
-                    settings.manualIp = ip; onChanged()
-                    val mgr = MicService.instance?.connectionManager()
-                    try { mgr?.manualAddress = java.net.InetAddress.getByName(ip) } catch (_: Exception) {}
+        SettingSwitchCard(
+            title = stringResource(R.string.settings_screen_off),
+            desc = stringResource(R.string.settings_screen_off_desc),
+            checked = screenOff,
+            onChange = { screenOff = it; settings.screenOffOk = it; onChanged() }
+        )
+
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            border = BorderStroke(1.dp, Color(0xFF26364F)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.settings_pc_name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text("Nazwa telefonu pokazywana na komputerze podczas parowania.",
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = phoneName, onValueChange = { phoneName = it },
+                    label = { Text(stringResource(R.string.settings_pc_name)) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = {
+                    settings.phoneName = phoneName.trim(); onChanged()
                     Toast.makeText(context, R.string.ip_saved, Toast.LENGTH_SHORT).show()
-                }
-            }) { Text(stringResource(R.string.btn_save)) }
-            OutlinedButton(onClick = { scanQr() }) { Text(stringResource(R.string.btn_scan_qr)) }
+                }, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.btn_save)) }
+            }
         }
-        Text(stringResource(R.string.qr_hint), style = MaterialTheme.typography.bodySmall)
 
-        Spacer(Modifier.height(8.dp))
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            border = BorderStroke(1.dp, Color(0xFF26364F)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.paired_device), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (paired) (vault.loadPcName() ?: stringResource(R.string.paired_device))
+                    else stringResource(R.string.not_paired_yet),
+                    color = if (paired) Color(0xFF81C784) else Color(0xFF9FB3C8)
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = {
+                    settings.clearRecentPcs()
+                    Toast.makeText(context, R.string.recent_pcs_title, Toast.LENGTH_SHORT).show()
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.recent_clear) + " — " + stringResource(R.string.recent_pcs_title))
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { confirmForget = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF87171))
+                ) {
+                    Text(stringResource(R.string.settings_forget))
+                }
+            }
+        }
+
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            border = BorderStroke(1.dp, Color(0xFF26364F)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.btn_enter_ip), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.ip_hint), style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = manualIp, onValueChange = { manualIp = it; ipError = null },
+                    label = { Text(stringResource(R.string.ip_hint)) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                    isError = ipError != null,
+                    supportingText = { ipError?.let { Text(it, color = MaterialTheme.colorScheme.error) } }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = {
+                        val ip = manualIp.trim()
+                        if (!isValidIpv4(ip)) {
+                            ipError = context.getString(R.string.ip_invalid)
+                        } else {
+                            settings.manualIp = ip; onChanged()
+                            val mgr = MicService.instance?.connectionManager()
+                            try { mgr?.manualAddress = java.net.InetAddress.getByName(ip) } catch (_: Exception) {}
+                            mgr?.clearCertMismatch()
+                            Toast.makeText(context, R.string.ip_saved, Toast.LENGTH_SHORT).show()
+                        }
+                    }) { Text(stringResource(R.string.btn_save)) }
+                    OutlinedButton(onClick = { scanQr() }) {
+                        Icon(Icons.Filled.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.btn_scan_qr))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.qr_hint), style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
+            }
+        }
+
         OutlinedButton(onClick = { openAppSettings(context) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.btn_open_settings))
         }
@@ -722,6 +986,7 @@ private fun SettingsScreen(settings: Settings, vault: KeystoreVault, onChanged: 
                 Button(onClick = {
                     confirmForget = false
                     MicService.instance?.connectionManager()?.forgetPairing()
+                    pairedVersion++
                     Toast.makeText(context, R.string.paired_pc_deleted, Toast.LENGTH_LONG).show()
                 }) { Text(stringResource(R.string.btn_confirm_remove)) }
             },
@@ -732,6 +997,7 @@ private fun SettingsScreen(settings: Settings, vault: KeystoreVault, onChanged: 
     }
 }
 
+
 @Composable
 private fun HelpScreen() {
     Column(
@@ -739,14 +1005,14 @@ private fun HelpScreen() {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(stringResource(R.string.title_help), style = MaterialTheme.typography.headlineSmall)
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111111))) {
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)), border = BorderStroke(1.dp, Color(0xFF26364F))) {
             Column(Modifier.padding(16.dp)) {
                 Text(stringResource(R.string.transport_usb), fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.help_usb_steps))
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111111))) {
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)), border = BorderStroke(1.dp, Color(0xFF26364F))) {
             Column(Modifier.padding(16.dp)) {
                 Text("Wi-Fi", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(Modifier.height(8.dp))
@@ -769,49 +1035,69 @@ private fun BatteryScreen(settings: Settings) {
 
     fun refresh() { exempt = isIgnoringBatteryOptimizations(context) }
 
+    // Odśwież status po powrocie z systemowych ustawień baterii (nie tylko przyciskiem).
+    LaunchedEffect(Unit) {
+        while (true) {
+            refresh()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(stringResource(R.string.title_battery), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.help_battery_steps))
-        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111827))) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_screen_off), fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.settings_screen_off_desc), style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
-                }
-                Switch(checked = screenOff, onCheckedChange = {
-                    screenOff = it; settings.screenOffOk = it
-                    MicService.instance?.refreshSettingsFromUi()
-                })
+        Text(stringResource(R.string.title_battery), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.help_battery_steps), color = Color(0xFFB8C6DA))
+
+        SettingSwitchCard(
+            title = stringResource(R.string.settings_screen_off),
+            desc = stringResource(R.string.settings_screen_off_desc),
+            checked = screenOff,
+            onChange = {
+                screenOff = it; settings.screenOffOk = it
+                MicService.instance?.refreshSettingsFromUi()
             }
-        }
+        )
         Text(stringResource(R.string.battery_screen_off_note), style = MaterialTheme.typography.bodySmall, color = Color(0xFF9FB3C8))
 
-        Text(
-            if (exempt) "TelMic jest wyłączony z optymalizacji baterii." else "TelMic NIE jest jeszcze wyłączony z optymalizacji baterii.",
-            color = if (exempt) Color(0xFF81C784) else Color(0xFFF9A825)
-        )
-        Button(onClick = {
-            try {
-                val intent = Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:" + context.packageName)
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+            border = BorderStroke(1.dp, Color(0xFF26364F)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    if (exempt) "TelMic jest wyłączony z optymalizacji baterii." else "TelMic NIE jest jeszcze wyłączony z optymalizacji baterii.",
+                    color = if (exempt) Color(0xFF81C784) else Color(0xFFF9A825),
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = {
+                    try {
+                        val intent = Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                            data = Uri.parse("package:" + context.packageName)
+                        }
+                        context.startActivity(intent)
+                    } catch (_: Exception) {
+                        openBatterySettings(context)
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.btn_request_exempt))
                 }
-                context.startActivity(intent)
-            } catch (_: Exception) {
-                openBatterySettings(context)
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { openBatterySettings(context) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.btn_open_battery_settings))
+                }
+                TextButton(onClick = { refresh() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(stringResource(R.string.btn_retry))
+                }
             }
-            refresh()
-        }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.btn_request_exempt))
         }
-        OutlinedButton(onClick = { openBatterySettings(context); refresh() }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.btn_open_battery_settings))
-        }
-        TextButton(onClick = { refresh() }) { Text(stringResource(R.string.btn_retry)) }
     }
 }
+
 
 private fun openBatterySettings(context: Context) {
     try {
@@ -856,5 +1142,6 @@ internal fun handleQrPayload(context: Context, settings: Settings, vault: Keysto
     }
     val mgr = MicService.instance?.connectionManager()
     try { mgr?.manualAddress = java.net.InetAddress.getByName(ip) } catch (_: Exception) {}
+    mgr?.clearCertMismatch()
     return true
 }

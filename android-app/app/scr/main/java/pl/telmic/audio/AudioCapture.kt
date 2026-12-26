@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import android.os.Build
 import android.os.Process
 import pl.telmic.Protocol
@@ -64,7 +67,29 @@ class AudioCapture(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             rec.setPreferredDevice(null)
         }
+        // Efekty toru głosu: AEC+NS tylko w profilu rozmowy; AGC jawnie WYŁĄCZONE —
+        // automatyczna regulacja wzmocnienia w HAL „pompuje” głośność i przyczynia
+        // się do przesterów. Głośność reguluje potem suwak wzmocnienia + limiter.
+        // (Wszystko w try/catch: część telefonów efektów nie wspiera — to nie błąd.)
+        try {
+            val session = rec.audioSessionId
+            if (profile == MicProfile.TALK) {
+                try { AcousticEchoCanceler.create(session)?.enabled = true } catch (_: Exception) {}
+                try { NoiseSuppressor.create(session)?.enabled = true } catch (_: Exception) {}
+            }
+            try { AutomaticGainControl.create(session)?.enabled = false } catch (_: Exception) {}
+        } catch (_: Exception) {}
         record = rec
+        // startRecording synchronicznie: gdy mikrofon jest zajęty, zwracamy false od razu,
+        // zamiast zgłaszać sukces i umierać w wątku tła po fakcie.
+        try {
+            rec.startRecording()
+        } catch (_: IllegalStateException) {
+            onError("err_mic_busy")
+            try { rec.release() } catch (_: Exception) {}
+            record = null
+            return false
+        }
         running.set(true)
         thread = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
@@ -75,13 +100,6 @@ class AudioCapture(
 
     private fun loop(rec: AudioRecord) {
         val frame = ByteArray(Protocol.FRAME_SAMPLES * 2)
-        try {
-            rec.startRecording()
-        } catch (e: IllegalStateException) {
-            onError("err_mic_busy")
-            return
-        }
-        var silentStreak = 0
         while (running.get()) {
             var read = 0
             while (read < frame.size && running.get()) {
@@ -98,20 +116,12 @@ class AudioCapture(
                 read += n
             }
             if (!running.get()) break
-            // Wykryj długą ciszę spowodowaną wyciszeniem przez system.
-            val allZero = frame.all { it == 0.toByte() }
-            if (allZero) {
-                silentStreak++
-                if (silentStreak > 250 && !wasMuted) { // >5 s ciszy
-                    wasMuted = true
-                    onSystemMuted(true)
-                }
-            } else {
-                silentStreak = 0
-                if (wasMuted) {
-                    wasMuted = false
-                    onSystemMuted(false)
-                }
+            // Wyciszenie przez system wykrywamy WYŁĄCZNIE po błędach odczytu (powyżej).
+            // Sama długa cisza sygnałem NIE jest — użytkownik może po prostu milczeć,
+            // a fałszywy alarm „system wyciszył” wyskakiwałby po każdej pauzie.
+            if (wasMuted) {
+                wasMuted = false
+                onSystemMuted(false)
             }
             onFrame(frame.copyOf())
         }
@@ -120,7 +130,10 @@ class AudioCapture(
 
     fun stop() {
         running.set(false)
-        thread?.join(500)
+        // Najpierw stop() nagrywarki (odblokowuje ewentualny read), potem czekamy na wątek,
+        // dopiero na końcu release() — zwolnienie spod działającego odczytu bywało przyczyną zawieszeń.
+        try { record?.stop() } catch (_: Exception) {}
+        try { thread?.join(800) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
         thread = null
         try { record?.release() } catch (_: Exception) {}
         record = null

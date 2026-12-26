@@ -29,6 +29,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 import javax.crypto.KeyAgreement
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
@@ -85,7 +86,9 @@ class ConnectionManager(
     @Volatile var bitrate: Int = 32000
     @Volatile var alwaysTransmit: Boolean = false
     /** Nazwa telefonu pokazywana na PC (pusta = model urządzenia). */
-    @Volatile var phoneName: String = ""
+        @Volatile var phoneName: String = ""
+    /** Wzmocnienie mikrofonu (0.5–2.0) z miękkim limiterem — bez twardych przesterów. */
+    @Volatile var micGain: Float = 1.0f
     /** Adres ustawiony ręcznie lub z kodu QR (ma pierwszeństwo przed mDNS). */
     @Volatile var manualAddress: InetAddress? = null
     @Volatile var manualPort: Int = Protocol.CONTROL_PORT
@@ -104,6 +107,13 @@ class ConnectionManager(
 
     private val running = AtomicBoolean(false)
     private var thread: Thread? = null
+    // Generacja pętli: disconnect()+szybkie connect() nie mogą zostawić dwóch pętli naraz
+    // (stara mogłaby obudzić się po uśpieniu i połączyć się równolegle z nową).
+    @Volatile private var generation = 0
+    @Volatile private var authenticated = false
+    // Błąd certyfikatu: nie kręcimy się w kółko z backoffem nadpisującym komunikat —
+    // czekamy, aż użytkownik zapomni parowanie albo zeskanuje nowy kod QR.
+    @Volatile private var certMismatch = false
 
     // Stan sesji
     private var controlSocket: SSLSocket? = null
@@ -130,9 +140,10 @@ class ConnectionManager(
     @Volatile private var systemMutedFlag = false
     @Volatile private var currentState: ConnectionState = ConnectionState.Idle
 
-    // Parowanie (tymczasowe klucze ECDH P-256; pub wymieniany jako SPKI DER)
-    private var pairKeyPair: java.security.KeyPair? = null
+        // Parowanie (tymczasowe klucze ECDH P-256; pub wymieniany jako SPKI DER)
+    @Volatile private var pairKeyPair: java.security.KeyPair? = null
     @Volatile private var pendingPairCode: String = ""
+    @Volatile private var pairConfirmSent: Boolean = false
 
     private val nsdManager: NsdManager =
         context.getSystemService(Context.NSD_SERVICE) as NsdManager
@@ -146,17 +157,34 @@ class ConnectionManager(
 
     // ---------- API publiczne ----------
     fun connect() {
-        if (running.get()) return
-        running.set(true)
-        thread = Thread({ runLoop() }, "telmic-conn").apply { start() }
+        synchronized(this) {
+            if (running.get()) return
+            running.set(true)
+            generation++
+            val gen = generation
+            thread = Thread({ runLoop(gen) }, "telmic-conn").apply { start() }
+        }
     }
 
     fun disconnect() {
-        running.set(false)
-        stopCapture()
+        val t: Thread?
+        synchronized(this) {
+            running.set(false)
+            generation++
+            certMismatch = false
+            t = thread
+        }
+        t?.interrupt() // budzi ewentualne uśpienie w backoffie
+        stopCapture(updateUi = false)
+        authenticated = false
         closeSockets()
         stopDiscovery()
         emit(ConnectionState.Idle)
+    }
+
+    /** Nowy kod QR z nowym certyfikatem PC — pozwalamy wznowić próby po błędzie certyfikatu. */
+    fun clearCertMismatch() {
+        certMismatch = false
     }
 
     fun setMuted(m: Boolean) {
@@ -176,6 +204,8 @@ class ConnectionManager(
             Log.w(TAG, "confirmPairing bez wygenerowanej pary kluczy")
             return
         }
+        if (pairConfirmSent) return // jedno wysłanie na kod — drugie kliknięcie niczego nie zmienia
+        pairConfirmSent = true
         val pubB64 = android.util.Base64.encodeToString(kp.public.encoded, android.util.Base64.NO_WRAP)
         val body = JSONObject()
             .put("code", pendingPairCode)
@@ -186,6 +216,7 @@ class ConnectionManager(
     fun cancelPairing() {
         pendingPairCode = ""
         pairKeyPair = null
+        pairConfirmSent = false
         disconnect()
     }
 
@@ -194,12 +225,18 @@ class ConnectionManager(
         vault.savePinnedCertFingerprint("")
         sharedSecret = null
         audioKey = null
+        certMismatch = false
     }
 
     // ---------- Główna pętla ----------
-    private fun runLoop() {
+    private fun runLoop(gen: Int) {
         var backoffMs = 1000L
-        while (running.get()) {
+        while (running.get() && generation == gen) {
+            if (certMismatch) {
+                // Komunikat błędu zostaje na ekranie — nie nadpisujemy go kolejnymi próbami.
+                try { Thread.sleep(1500) } catch (_: InterruptedException) { break }
+                continue
+            }
             var connected = false
             try {
                 val target = findTarget()
@@ -220,17 +257,19 @@ class ConnectionManager(
                 if (!running.get()) break
                 Log.w(TAG, "zerwane połączenie (${e.javaClass.simpleName}: ${e.message})")
                 if (e is java.security.cert.CertificateException) {
+                    certMismatch = true
                     emit(ConnectionState.Error("err_cert_mismatch"))
                 } else if (!connected) {
                     emit(ConnectionState.Reconnecting)
                 }
             } finally {
-                stopCapture()
+                stopCapture(updateUi = false)
+                authenticated = false
                 closeSockets()
             }
-            if (running.get()) {
-                if (currentState !is ConnectionState.Error) emit(ConnectionState.Reconnecting)
-                Thread.sleep(backoffMs)
+            if (running.get() && generation == gen) {
+                if (currentState !is ConnectionState.Error && !certMismatch) emit(ConnectionState.Reconnecting)
+                try { Thread.sleep(backoffMs) } catch (_: InterruptedException) { break }
                 backoffMs = minOf(backoffMs * 2, 30_000)
             }
         }
@@ -380,7 +419,7 @@ class ConnectionManager(
                 // Kod parowania na obu ekranach chroni przed podmianą w trakcie parowania.
                 if (pinned == null) vault.savePinnedCertFingerprint(fp)
             }
-            override fun getAcceptedIssuers(): Array<X509Certificate>? = null
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
         }
         val ctx = SSLContext.getInstance("TLS")
         ctx.init(null, arrayOf(trustManager), null)
@@ -391,7 +430,9 @@ class ConnectionManager(
         // Nie wymuszamy TLS 1.3 (Windows 10 w Schannel go nie ma) — negocjujemy 1.2+.
         ssl.enabledProtocols = arrayOf("TLSv1.2", "TLSv1.3").filter { p ->
             ssl.supportedProtocols.contains(p)
-        }.toTypedArray().ifEmpty { arrayOf("TLSv1.2") }
+        }.toTypedArray().ifEmpty { ssl.supportedProtocols }
+        // Handshake/parowanie: długi timeout (użytkownik porównuje kody), pętla sterowania skróci go do 60 s.
+        try { ssl.soTimeout = 180_000 } catch (_: Exception) {}
         ssl.startHandshake()
         controlSocket = ssl
         controlIn = ssl.getInputStream()
@@ -419,6 +460,7 @@ class ConnectionManager(
 
     // ---------- Handshake / parowanie ----------
     private fun handshake() {
+        authenticated = false
         // Nowa sesja: nowe session_id i reset sekwencji audio (nowy klucz z CONFIG).
         sessionId = Protocol.randomBytes(16)
         sessionSalt = Protocol.randomBytes(8)
@@ -429,7 +471,7 @@ class ConnectionManager(
         sharedSecret = vault.loadSharedSecret()
         val paired = sharedSecret != null
         val hello = JSONObject()
-            .put("name", Build.MODEL ?: "Telefon")
+            .put("name", phoneName.trim().ifBlank { Build.MODEL ?: "Telefon" })
             .put("paired", paired)
             .put("proto_min", Protocol.VERSION)
             .put("proto_max", Protocol.VERSION)
@@ -445,17 +487,28 @@ class ConnectionManager(
         }
         val deadline = System.currentTimeMillis() + 180_000 // parowanie może wymagać czasu użytkownika
         while (System.currentTimeMillis() < deadline && running.get()) {
-            val frame = readControlFrame() ?: break
+            val frame: Protocol.ControlFrame?
+            try {
+                frame = readControlFrame()
+            } catch (_: java.net.SocketTimeoutException) {
+                continue // PC jeszcze nie odpowiedział — czekamy do deadline'u parowania
+            }
+            if (frame == null) break
             when (frame.mtype) {
                 Protocol.MT_PAIR_CODE -> {
                     // Para kluczy ECDH powstaje od razu, aby PAIR_CONFIRM miał co wysłać.
                     pairKeyPair = generateEcKeyPair()
+                    pairConfirmSent = false
                     pendingPairCode = frame.body.optString("code", "")
                     emit(ConnectionState.WaitingPair(pendingPairCode))
                 }
                 Protocol.MT_PAIR_RESULT -> {
                     val ok = frame.body.optBoolean("ok", false)
                     if (!ok) throw IllegalStateException("parowanie odrzucone przez PC")
+                    // OD RAZU zamykamy ekran parowania — komputer w tym momencie już sparował
+                    // i zaraz wyśle CONFIG. Bez tego okno „Czekam na komputer” wisiało jeszcze
+                    // przez chwilę po sparowaniu (i kliknięte „Anuluj” rozłączało gotowe połączenie).
+                    emit(ConnectionState.Paired)
                     finishPairing(frame.body.optString("pub", ""))
                     pendingPairCode = ""
                     // PC zaraz wyśle CONFIG z solą sesji — czekamy na niego w tej samej pętli.
@@ -496,6 +549,7 @@ class ConnectionManager(
     }
 
     private fun applyConfig(body: JSONObject) {
+        authenticated = true
         audioPort = body.optInt("audio_port", Protocol.AUDIO_PORT)
         transport = if (body.optString("transport", "udp") == "tcp" || udpSocket == null) {
             AudioTransport.TCP
@@ -533,6 +587,12 @@ class ConnectionManager(
 
     // ---------- Pętla sterowania ----------
     private fun readControlLoop() {
+        // Bezpiecznik: po CONFIG zawsze jesteśmy „połączeni” — gdyby któryś emit po drodze
+        // zginął w szumie, ekran parowania nie może wisieć przy działającym połączeniu.
+        if (authenticated && currentState is ConnectionState.WaitingPair) emit(ConnectionState.Paired)
+        // PC wysyła STATUS co 15 s — brak czegokolwiek przez 60 s oznacza martwego peera:
+        // przerywamy i łączymy od nowa zamiast wisieć w „Nadaję” z trzymanym wake lockiem.
+        try { controlSocket?.soTimeout = 60_000 } catch (_: Exception) {}
         while (running.get()) {
             val frame = readControlFrame() ?: break
             when (frame.mtype) {
@@ -607,7 +667,12 @@ class ConnectionManager(
     // ---------- Nagrywanie i wysyłka ----------
     private fun startCapture() {
         if (transmitting) return
-        val c = OpusCodec(bitrate).also { it.init() }
+        val c = try {
+            OpusCodec(bitrate).also { it.init() }
+        } catch (e: Exception) {
+            Log.e(TAG, "Nie udało się zainicjalizować enkodera Opus", e)
+            return
+        }
         val cap = AudioCapture(
             profile = profile,
             onFrame = { pcm -> onPcmFrame(pcm) },
@@ -628,13 +693,13 @@ class ConnectionManager(
         }
     }
 
-    private fun stopCapture() {
+    private fun stopCapture(updateUi: Boolean = true) {
         capture?.stop()
         capture = null
         codec?.close()
         codec = null
         transmitting = false
-        updateState()
+        if (updateUi) updateState()
     }
 
     private fun onPcmFrame(pcm: ByteArray) {
@@ -644,15 +709,48 @@ class ConnectionManager(
             sendAudio(key, ByteArray(0), Protocol.FLAG_DTX)
             return
         }
-        onLevel(rms(pcm))
-        if (isSilence(pcm)) {
+        // Wzmocnienie mikrofonu z miękkim limiterem (telefon „podgłaśnia” głos bez przesterów),
+        // dopiero potem mierzymy poziom i ciszę — zgodnie z tym, co realnie leci do komputera.
+        val processed = applyGainAndLimit(pcm, micGain)
+        onLevel(rms(processed))
+        if (isSilence(processed)) {
             // Cisza oznaczona flagą DTX — odbiorca odróżnia ją od zgubionego pakietu.
             sendAudio(key, ByteArray(0), Protocol.FLAG_DTX)
             return
         }
         val c = codec ?: return
-        val opus = try { c.encode(pcm) } catch (_: Exception) { return }
+        val opus = try { c.encode(processed) } catch (_: Exception) { return }
         sendAudio(key, opus, 0)
+    }
+
+    /**
+     * Miękki limiter: do progu 0.75 sygnał przechodzi bez zmian, powyżej kolano tanh
+     * płynnie nasyca do ±1.0. W przeciwieństwie do twardego clampowania nie produkuje
+     * ostrego przesteru — głośne sylaby są przygładzane, a nie ścinane jak piła.
+     */
+    private fun softLimit(x: Float): Float {
+        val t = 0.75f
+        val ax = kotlin.math.abs(x)
+        if (ax <= t) return x
+        val y = t + (1f - t) * kotlin.math.tanh((ax - t) / (1f - t))
+        val capped = minOf(y, 0.98f)
+        return if (x < 0f) -capped else capped
+    }
+
+    private fun applyGainAndLimit(pcm: ByteArray, gain: Float): ByteArray {
+        if (gain == 1.0f) return pcm
+        val outBytes = ByteArray(pcm.size)
+        var i = 0
+        while (i + 1 < pcm.size) {
+            val raw = (pcm[i].toInt() and 0xFF) or (pcm[i + 1].toInt() shl 8)
+            val s = if (raw > 32767) raw - 65536 else raw
+            val y = softLimit((s / 32768f) * gain)
+            val v = (y * 32767f).roundToInt().coerceIn(-32768, 32767)
+            outBytes[i] = (v and 0xFF).toByte()
+            outBytes[i + 1] = ((v shr 8) and 0xFF).toByte()
+            i += 2
+        }
+        return outBytes
     }
 
     private fun sendAudio(key: ByteArray, opus: ByteArray, flags: Int) {
@@ -695,6 +793,8 @@ class ConnectionManager(
     private fun isSilence(pcm: ByteArray): Boolean = rms(pcm) < 0.004
 
     private fun updateState() {
+        // Nieudane/zerwane łączenie nie może mignąć jako „Połączony” (Paired).
+        if (!authenticated) return
         emit(
             when {
                 transmitting -> ConnectionState.Streaming

@@ -38,7 +38,9 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putBoolean("alwaysTransmit", v).apply()
 
     var wifiLock: Boolean
-        get() = prefs.getBoolean("wifiLock", false)
+        // Domyślnie WŁĄCZONE: przy zgaszonym ekranie system potrafi usypiać Wi-Fi,
+        // co objawia się przycięciami dźwięku w paczkach. Kosztem jest wyższe zużycie baterii.
+        get() = prefs.getBoolean("wifiLock", true)
         set(v) = prefs.edit().putBoolean("wifiLock", v).apply()
 
     /**
@@ -49,6 +51,11 @@ class Settings(context: Context) {
     var screenOffOk: Boolean
         get() = prefs.getBoolean("screenOffOk", true)
         set(v) = prefs.edit().putBoolean("screenOffOk", v).apply()
+
+    /** Wzmocnienie mikrofonu na telefonie w procentach (50–200, domyślnie 100). */
+    var micGainPercent: Int
+        get() = prefs.getInt("micGainPercent", 100).coerceIn(50, 200)
+        set(v) = prefs.edit().putInt("micGainPercent", v.coerceIn(50, 200)).apply()
 
     var phoneName: String
         get() = prefs.getString("phoneName", "") ?: ""

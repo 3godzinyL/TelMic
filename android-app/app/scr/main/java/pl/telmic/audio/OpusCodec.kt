@@ -17,12 +17,14 @@ class OpusCodec(private val bitrate: Int = 32000) {
         if (encoder == 0L) {
             encoder = nativeCreateEncoder(Protocol.SAMPLE_RATE, 1, bitrate, 5)
             decoder = nativeCreateDecoder(Protocol.SAMPLE_RATE, 1)
+            if (encoder == 0L) throw IllegalStateException("nie udało się utworzyć enkodera Opus")
         }
     }
 
     /** Koduje 960 próbek PCM16 (1920 B). Prosi o FEC, aby następny pakiet mógł naprawić stratę. */
     @Synchronized
     fun encode(pcm: ByteArray): ByteArray {
+        require(encoder != 0L) { "enkoder Opus nie jest zainicjalizowany" }
         require(pcm.size == Protocol.FRAME_SAMPLES * 2) { "ramka musi mieć 960 próbek" }
         return nativeEncode(encoder, pcm, true)
     }

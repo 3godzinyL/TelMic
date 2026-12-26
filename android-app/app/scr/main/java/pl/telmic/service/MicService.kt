@@ -71,6 +71,7 @@ class MicService : Service() {
         manager.profile = settings.profile
         manager.bitrate = settings.bitrate
         manager.alwaysTransmit = settings.alwaysTransmit
+        manager.micGain = settings.micGainPercent / 100f
         manager.phoneName = settings.phoneName.trim()
         val ip = settings.manualIp.trim()
         if (ip.isNotEmpty()) {
@@ -111,7 +112,9 @@ class MicService : Service() {
                 updateNotification()
             }
         }
-        return START_STICKY
+        // NOT_STICKY: Android 17 nie pozwala restartować usługi mikrofonowej z tła,
+        // a „zombie” po restarcie tylko trzymałaby powiadomienie bez połączenia.
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -143,6 +146,10 @@ class MicService : Service() {
             wakeLock = pm.newWakeLock(wakeLockType, "TelMic:transmitting")
         }
         if (wakeLock?.isHeld != true) wakeLock?.acquire()
+        if (!settings.wifiLock) {
+            try { if (wifiLock?.isHeld == true) wifiLock?.release() } catch (_: Exception) {}
+            wifiLock = null
+        }
         if (settings.wifiLock && wifiLock == null) {
             val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
             @Suppress("DEPRECATION")
