@@ -25,7 +25,10 @@ Java_pl_telmic_audio_OpusCodec_nativeCreateEncoder(
     opus_encoder_ctl(enc, OPUS_SET_BITRATE(bitrate));
     opus_encoder_ctl(enc, OPUS_SET_COMPLEXITY(complexity));
     opus_encoder_ctl(enc, OPUS_SET_INBAND_FEC(1));
-    opus_encoder_ctl(enc, OPUS_SET_DTX(1));
+    // DTX enkodera WYŁĄCZONE: ciszę oznaczamy na poziomie pakietów (flaga DTX),
+    // własny DTX Opusa ucinał ogony cichych sylab i powodował „pompujące” artefakty.
+    opus_encoder_ctl(enc, OPUS_SET_DTX(0));
+    opus_encoder_ctl(enc, OPUS_SET_SIGNAL(OPUS_SIGNAL_VOICE));
     opus_encoder_ctl(enc, OPUS_SET_VBR(1));
     return reinterpret_cast<jlong>(enc);
 }
